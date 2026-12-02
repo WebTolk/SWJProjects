@@ -16,10 +16,11 @@ use Joomla\CMS\Component\ComponentHelper;
 use function array_filter;
 use function array_map;
 use function array_unique;
+use function array_values;
 use function count;
 use function defined;
 use function explode;
-use function rand;
+use function random_int;
 use function str_replace;
 
 defined('_JEXEC') or die;
@@ -50,10 +51,10 @@ class KeysHelper
 		$characters = self::getCharacters();
 		$length     = (!empty($length)) ? $length
 			: ComponentHelper::getParams('com_swjprojects')->get('key_length', 16);
+		$lastIndex = count($characters) - 1;
 		for ($i = 0; $i < $length; $i++)
 		{
-			$key    = rand(0, count($characters) - 1);
-			$secret .= $characters[$key];
+			$secret .= $characters[random_int(0, $lastIndex)];
 		}
 
 		return $secret;
@@ -74,7 +75,7 @@ class KeysHelper
 			if ($characters = ComponentHelper::getParams('com_swjprojects')->get('key_characters'))
 			{
 				$characters = array_filter(array_map('trim', explode(',', $characters)), function ($element) {
-					return (!empty($element));
+					return $element !== '';
 				});
 			}
 
@@ -86,7 +87,7 @@ class KeysHelper
 					'P', 'R', 'S', 'T', 'U', 'V', 'X', 'Y', 'Z', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 			}
 
-			self::$characters = array_unique($characters);
+			self::$characters = array_values(array_unique($characters));
 		}
 
 		return self::$characters;
