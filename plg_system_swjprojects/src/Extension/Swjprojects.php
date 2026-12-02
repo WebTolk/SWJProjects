@@ -358,6 +358,23 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
 			$children = $root->getChildren();
 
 			$this->administratorMenu = $children[0] ?? null;
+
+			// The sidebar injects this preset directly. Apply its menu permissions as the dashboard does.
+			$user = $this->getApplication()->getIdentity();
+			foreach ($this->administratorMenu?->getChildren() ?? [] as $child)
+			{
+				$permission = $child->getParams()->get('menu-permission');
+				if (!$permission)
+				{
+					continue;
+				}
+
+				[$action, $asset] = array_pad(explode(';', $permission, 2), 2, null);
+				if (!$user->authorise($action, $asset))
+				{
+					$this->administratorMenu->removeChild($child);
+				}
+			}
 		}
 
 		return $this->administratorMenu;

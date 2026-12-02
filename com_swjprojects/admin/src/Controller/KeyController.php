@@ -12,6 +12,7 @@
 namespace Joomla\Component\SWJProjects\Administrator\Controller;
 
 use Joomla\CMS\MVC\Controller\FormController;
+use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 
 use function defined;
 
@@ -27,4 +28,14 @@ class KeyController extends FormController
 	 * @since  1.3.0
 	 */
 	protected $text_prefix = 'COM_SWJPROJECTS_KEY';
+
+	protected function allowAdd($data = [])
+	{
+		return KeysHelper::can($this->app->getIdentity(), 'create');
+	}
+
+	protected function allowEdit($data = [], $key = 'id')
+	{
+		return KeysHelper::can($this->app->getIdentity(), 'edit');
+	}
 }

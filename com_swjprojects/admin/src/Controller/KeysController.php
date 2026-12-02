@@ -11,7 +11,10 @@
 
 namespace Joomla\Component\SWJProjects\Administrator\Controller;
 
+use Joomla\CMS\Access\Exception\NotAllowed;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\AdminController;
+use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Administrator\Model\KeyModel;
 
 use function defined;
@@ -28,6 +31,16 @@ class KeysController extends AdminController
 	 * @since  1.3.0
 	 */
 	protected $text_prefix = 'COM_SWJPROJECTS_KEYS';
+
+	public function execute($task)
+	{
+		if (!KeysHelper::can($this->app->getIdentity()))
+		{
+			throw new NotAllowed(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+		}
+
+		return parent::execute($task);
+	}
 
 	/**
 	 * Proxy for getModel.

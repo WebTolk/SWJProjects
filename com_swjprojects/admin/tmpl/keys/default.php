@@ -17,12 +17,15 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
+use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 use Joomla\Utilities\ArrayHelper;
 
 $app = Factory::getApplication();
 $wa = $this->document->getWebAssetManager();
 $wa->registerAndUseStyle('com_swjprojects.admin.css','com_swjprojects/admin-j4.min.css', ['key' => 'auto', 'relative' => true]);
 $user      = $app->getIdentity();
+$canEdit   = KeysHelper::can($user, 'edit');
+$canChange = KeysHelper::can($user, 'edit.state');
 $listOrder = $this->escape($this->state->get('list.ordering'));
 $listDirn  = $this->escape($this->state->get('list.direction'));
 
@@ -86,8 +89,6 @@ $columns = 9;
 						</tfoot>
 						<tbody>
 						<?php foreach ($this->items as $i => $item) :
-							$canEdit = $user->authorise('core.edit', 'com_swjprojects');
-							$canChange = $user->authorise('core.edit.state', 'com_swjprojects');
 							$link = ($canEdit) ? Route::_('index.php?option=com_swjprojects&task=key.edit&id='
 								. $item->id) : '';
 							?>

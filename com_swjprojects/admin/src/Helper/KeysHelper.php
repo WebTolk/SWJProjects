@@ -12,6 +12,7 @@
 namespace Joomla\Component\SWJProjects\Administrator\Helper;
 
 use Joomla\CMS\Component\ComponentHelper;
+use Joomla\CMS\User\User;
 
 use function array_filter;
 use function array_map;
@@ -35,6 +36,13 @@ class KeysHelper
 	 * @since  1.3.0
 	 */
 	protected static $characters = null;
+
+	/** Access to the licence register is required for every administrative key operation. */
+	public static function can(User $user, string $action = 'view'): bool
+	{
+		return $user->authorise('keys.view', 'com_swjprojects')
+			&& ($action === 'view' || $user->authorise('keys.' . $action, 'com_swjprojects'));
+	}
 
 	/**
 	 * Method to generate key.

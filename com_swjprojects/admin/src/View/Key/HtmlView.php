@@ -15,12 +15,13 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
-use Joomla\Component\SWJProjects\Administrator\Helper\SWJProjectsHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 use function count;
 use function defined;
 use function implode;
@@ -67,8 +68,14 @@ class HtmlView extends BaseHtmlView
 	 */
 	public function display($tpl = null)
 	{
-        $model = $this->getModel();
+		$model = $this->getModel();
 		$this->state = $model->getState();
+		$action = $this->state->get('key.id') ? 'edit' : 'create';
+		if (!KeysHelper::can($this->getCurrentUser(), $action))
+		{
+			throw new NotAllowed(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+		}
+
 		$this->form  = $model->getForm();
 		$this->item  = $model->getItem();
 
@@ -99,8 +106,8 @@ class HtmlView extends BaseHtmlView
 	 */
 	protected function addToolbar()
 	{
-		$isNew   = ($this->item->id == 0);
-		$canDo   = SWJProjectsHelper::getActions('com_swjprojects', 'key', $this->item->id);
+		$isNew = ($this->item->id == 0);
+		$user = $this->getCurrentUser();
         $toolbar = $this->getDocument()->getToolbar();
 
 		// Disable menu
@@ -110,15 +117,15 @@ class HtmlView extends BaseHtmlView
 		$title = ($isNew) ? Text::_('COM_SWJPROJECTS_KEY_ADD') : Text::_('COM_SWJPROJECTS_KEY_EDIT');
 		ToolbarHelper::title(Text::_('COM_SWJPROJECTS') . ': ' . $title, 'cube');
 
-		// Add apply & save buttons
-		if ($canDo->get('core.edit'))
+		// Applying reopens the saved key for editing.
+		if (KeysHelper::can($user, 'edit'))
 		{
 			ToolbarHelper::apply('key.apply');
-			ToolbarHelper::save('key.save');
 		}
+		ToolbarHelper::save('key.save');
 
 		// Add save new button
-		if ($canDo->get('core.create'))
+		if (KeysHelper::can($user, 'create'))
 		{
 			ToolbarHelper::save2new('key.save2new');
 		}

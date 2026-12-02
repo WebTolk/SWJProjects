@@ -14,13 +14,14 @@ namespace Joomla\Component\SWJProjects\Administrator\View\Keys;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Form\Form;
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Pagination\Pagination;
 use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
-use Joomla\Component\SWJProjects\Administrator\Helper\SWJProjectsHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 use function count;
 use function defined;
 use function implode;
@@ -94,7 +95,12 @@ class HtmlView extends BaseHtmlView
 	 */
 	public function display($tpl = null)
 	{
-        $model = $this->getModel();
+		if (!KeysHelper::can($this->getCurrentUser()))
+		{
+			throw new NotAllowed(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+		}
+
+		$model = $this->getModel();
 		$this->state         = $model->getState();
 		$this->items         = $model->getItems();
 		$this->pagination    = $model->getPagination();
@@ -120,37 +126,37 @@ class HtmlView extends BaseHtmlView
 	 */
 	protected function addToolbar()
 	{
-		$canDo   = SWJProjectsHelper::getActions('com_swjprojects', 'keys');
+		$user = $this->getCurrentUser();
         $toolbar = $this->getDocument()->getToolbar();
 
 		// Set page title
 		ToolbarHelper::title(Text::_('COM_SWJPROJECTS') . ': ' . Text::_('COM_SWJPROJECTS_KEYS'), 'cube');
 
 		// Add create button
-		if ($canDo->get('core.create'))
+		if (KeysHelper::can($user, 'create'))
 		{
 			ToolbarHelper::addNew('key.add');
 		}
 
 		// Add publish & unpublish buttons
-		if ($canDo->get('core.edit.state'))
+		if (KeysHelper::can($user, 'edit.state'))
 		{
 			ToolbarHelper::publish('keys.publish', 'JTOOLBAR_PUBLISH', true);
 			ToolbarHelper::unpublish('keys.unpublish', 'JTOOLBAR_UNPUBLISH', true);
 		}
 
 		// Add delete/trash buttons
-		if ($this->state->get('filter.published') == -2 && $canDo->get('core.delete'))
+		if ($this->state->get('filter.published') == -2 && KeysHelper::can($user, 'delete'))
 		{
 			ToolbarHelper::deleteList('JGLOBAL_CONFIRM_DELETE', 'keys.delete', 'JTOOLBAR_EMPTY_TRASH');
 		}
-		elseif ($canDo->get('core.edit.state'))
+		elseif (KeysHelper::can($user, 'edit.state'))
 		{
 			ToolbarHelper::trash('keys.trash');
 		}
 
 		// Add preferences button
-		if ($canDo->get('core.admin') || $canDo->get('core.options'))
+		if ($user->authorise('core.admin', 'com_swjprojects') || $user->authorise('core.options', 'com_swjprojects'))
 		{
 			ToolbarHelper::preferences('com_swjprojects');
 		}

@@ -13,7 +13,9 @@ namespace Joomla\Component\SWJProjects\Administrator\Model;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
@@ -68,6 +70,16 @@ class KeyModel extends AdminModel
 		return parent::getTable($name, $prefix, $options);
 	}
 
+	protected function canEditState($record)
+	{
+		return KeysHelper::can($this->getCurrentUser(), 'edit.state');
+	}
+
+	protected function canDelete($record)
+	{
+		return (int) $record->state === -2 && KeysHelper::can($this->getCurrentUser(), 'delete');
+	}
+
 	/**
 	 * Abstract method for getting the form from the model.
 	 *
@@ -89,10 +101,17 @@ class KeyModel extends AdminModel
 		}
 
 		// Modify the form based on Edit State access controls
-		if (!Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
+		$user = $this->getCurrentUser();
+		if (!KeysHelper::can($user, 'edit.state'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');
+			$form->setFieldAttribute('state', 'default', '0');
+		}
+
+		if (!KeysHelper::can($user, 'regenerate'))
+		{
+			$form->removeField('key_regenerate');
 		}
 
 		return $form;
@@ -132,22 +151,37 @@ class KeyModel extends AdminModel
 	 */
 	public function save($data)
 	{
-		$pk    = (!empty($data['id'])) ? $data['id'] : (int) $this->getState($this->getName() . '.id');
-		$table = $this->getTable();
-		$isNew = true;
+		$pk = (int) ($data['id'] ?? $this->getState($this->getName() . '.id'));
+		$isNew = $pk === 0;
+		$regenerate = !$isNew && !empty($data['key_regenerate']);
 
-		// Load the row if saving an existing item
-		if ($pk > 0)
+		if (Factory::getApplication()->isClient('administrator'))
 		{
-			$table->load($pk);
-			$isNew = false;
+			$user = $this->getCurrentUser();
+			if (!KeysHelper::can($user, $isNew ? 'create' : 'edit')
+				|| ($regenerate && !KeysHelper::can($user, 'regenerate')))
+			{
+				throw new NotAllowed(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+			}
+
+			if (!KeysHelper::can($user, 'edit.state'))
+			{
+				unset($data['state']);
+			}
+		}
+
+		if (!$isNew && !$this->getTable()->load($pk))
+		{
+			$this->setError(Text::_('JLIB_APPLICATION_ERROR_NOT_EXIST'));
+
+			return false;
 		}
 
 		// Prepare projects field data
 		if (isset($data['projects'])) $data['projects'] = implode(',', $data['projects']);
 
 		// Prepare key field data
-		if ($isNew || $data['key_regenerate'] || empty($data['key']))
+		if ($isNew || $regenerate)
 		{
 			$data['key'] = $this->generateNewKey();
 		}
