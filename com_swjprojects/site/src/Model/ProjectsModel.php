@@ -20,15 +20,18 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
+use function array_filter;
 use function array_merge;
 use function array_pad;
 use function array_unique;
@@ -155,16 +158,8 @@ class ProjectsModel extends ListModel
 		// Set params state
 		$this->setState('params', $mergedParams);
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0))
-		{
-			$this->setState('filter.published', [0, 1]);
-			$this->setState('debug', 1);
-		}
-		else
-		{
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 
 		parent::populateState($ordering, $direction);
 
@@ -181,7 +176,8 @@ class ProjectsModel extends ListModel
 
 		// Set limit & start for query
 		$this->setState('list.limit', $params->get('projects_limit', 10));
-		$this->setState('list.start', $app->getInput()->get('start', 0));
+		$input = $app->getInput();
+		$this->setState('list.start', $input->getUInt('start', $input->getUInt('limitstart')));
 
 		// Project types
 		$this->setState('download_type_filter', $mergedParams->get('download_type_filter', 'all'));
@@ -200,6 +196,7 @@ class ProjectsModel extends ListModel
 	{
 		$id .= ':' . $this->getState('category.id');
 		$id .= ':' . serialize($this->getState('filter.published'));
+		$id .= ':' . (int) $this->getState('list.show_noauth', false);
 
 		return parent::getStoreId($id);
 	}
@@ -213,27 +210,56 @@ class ProjectsModel extends ListModel
 	 */
 	protected function getListQuery()
 	{
-		$db    = $this->getDatabase();
-		$query = $db->getQuery(true)
-		            ->select(['p.*'])
-		            ->from($db->quoteName('#__swjprojects_projects', 'p'));
+		$db          = $this->getDatabase();
+		$showTeasers = $this->getState('list.show_noauth', false);
+		$projects    = '#__swjprojects_projects';
+		$query       = $db->createQuery()->from($db->quoteName($projects, 'p'));
 
 		// Join over the categories
 		$query->leftJoin($db->quoteName('#__swjprojects_categories', 'c') . ' ON c.id = p.catid');
 
+		// Keep full project data and related records out of the teaser rows.
+		$details = 'p';
+		if ($showTeasers)
+		{
+			$details = 'details';
+			$query->leftJoin(
+				$db->quoteName($projects, $details) . ' ON details.id = p.id AND '
+				. ViewAccess::condition($db, $query, 'p.access')
+			)
+				->select($db->quoteName(
+					['p.id', 'p.alias', 'p.catid', 'c.alias'],
+					['teaser_id', 'teaser_alias', 'teaser_catid', 'teaser_category_alias']
+				))
+				->select('CASE WHEN details.id IS NULL THEN 1 ELSE 0 END AS is_teaser')
+				->where('(details.id IS NOT NULL OR (p.show_noauth = 1 AND p.state = 1 AND '
+					. ViewAccess::publishedCategoryCondition($db, 'c') . '))');
+		}
+		else
+		{
+			ViewAccess::restrict($db, $query, ['p.access']);
+		}
+		$query->select($details . '.*');
+
 		// Join over current translates
 		$current = $this->translates['current'];
-		$query->select(['t_p.*', 'p.id as id'])
+		$query->select(['t_p.title', 't_p.introtext'])
 		      ->leftJoin(
 			      $db->quoteName('#__swjprojects_translate_projects', 't_p')
 			      . ' ON t_p.id = p.id AND ' . $db->quoteName('t_p.language') . ' = ' . $db->quote($current)
 		      );
+		foreach (['language', 'fulltext', 'gallery', 'payment', 'metadata'] as $field)
+		{
+			$column = $db->quoteName('t_p.' . $field);
+			$query->select($showTeasers ? 'CASE WHEN details.id IS NOT NULL THEN ' . $column . ' END AS ' . $db->quoteName($field) : $column);
+		}
 
 		// Join over default translates
 		$default = $this->translates['default'];
 		if ($current != $default)
 		{
-			$query->select(['td_p.title as default_title', 'td_p.payment as default_payment'])
+			$query->select('td_p.title AS default_title')
+			      ->select($showTeasers ? 'CASE WHEN details.id IS NOT NULL THEN td_p.payment END AS default_payment' : 'td_p.payment AS default_payment')
 			      ->leftJoin(
 				      $db->quoteName('#__swjprojects_translate_projects', 'td_p')
 				      . ' ON td_p.id = p.id AND ' . $db->quoteName('td_p.language') . ' = ' . $db->quote($default)
@@ -241,23 +267,22 @@ class ProjectsModel extends ListModel
 		}
 
 		// Join over versions for last version
-		$subQuery = $db->getQuery(true)
-		               ->select(
-			               [
-				               'CONCAT('
-				               . 'lv.id, ":", lv.alias, "|", '
-				               . 'CASE WHEN lv.hotfix != 0 THEN CONCAT(lv.major, ".", lv.minor, ".", lv.patch, ".", lv.hotfix) ELSE CONCAT(lv.major, ".", lv.minor, ".", lv.patch) END, '
-				               . 'CASE WHEN lv.tag != "stable" THEN CONCAT(" ", lv.tag, CASE WHEN lv.tag != "dev" AND lv.stage != 0 THEN lv.stage ELSE "" END) ELSE "" END, '
-				               . '"|", lv.tag, "|", lv.stage'
-				               . ')'
-			               ]
-		               )
-//	        ->select('SUM(' . $db->quoteName('lv.downloads') . ') AS ' . $db->quoteName('downloads'))
-                       ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-		               ->where('lv.project_id = p.id')
-		               ->where($db->quoteName('lv.state') . ' = ' . $db->quote(1));
+		$subQuery = $db->createQuery();
+		$version = $subQuery->concatenate(['lv.major', 'lv.minor', 'lv.patch'], '.');
+		$hotfix = 'CASE WHEN lv.hotfix != 0 THEN ' . $subQuery->concatenate([$db->quote('.'), 'lv.hotfix'])
+			. ' ELSE ' . $db->quote('') . ' END';
+		$stage = 'CASE WHEN lv.tag != ' . $db->quote('dev') . ' AND lv.stage != 0 THEN '
+			. $subQuery->concatenate([$db->quote(''), 'lv.stage']) . ' ELSE ' . $db->quote('') . ' END';
+		$tag = 'CASE WHEN lv.tag != ' . $db->quote('stable') . ' THEN '
+			. $subQuery->concatenate([$db->quote(' '), 'lv.tag', $stage]) . ' ELSE ' . $db->quote('') . ' END';
+		$subQuery->select($subQuery->concatenate(['lv.id', $db->quote(':'), 'lv.alias', $db->quote('|'),
+			$version, $hotfix, $tag, $db->quote('|'), 'lv.tag', $db->quote('|'), 'lv.stage']))
+			->from($db->quoteName('#__swjprojects_versions', 'lv'))
+			->where('lv.project_id = ' . $db->quoteName($details . '.id'))
+			->where($db->quoteName('lv.state') . ' = ' . $db->quote(1));
 		VersionResolver::applyLatestVersionSelection($subQuery, $db, 'lv');
 		$subQuery->setLimit(1);
+		ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
 		$query->select('(' . $subQuery->__toString() . ') as last_version');
 
 		// Count over versions for download counter
@@ -265,18 +290,22 @@ class ProjectsModel extends ListModel
 		$subQuerySumDownloads
 			->select('SUM(' . $db->quoteName('dc.downloads') . ')')
 			->from($db->quoteName('#__swjprojects_versions', 'dc'))
-			->where($db->quoteName('dc.project_id') . ' = ' . $db->quoteName('p.id'))
+			->where($db->quoteName('dc.project_id') . ' = ' . $db->quoteName($details . '.id'))
 			->where($db->quoteName('dc.state') . ' = ' . $db->quote('1'));
+		ViewAccess::restrict($db, $subQuerySumDownloads, ['dc.access'], false);
 		$query->select('(' . (string) $subQuerySumDownloads . ') AS ' . $db->quoteName('downloads'));
 
-		// Join over documentation for documentation link
-		$query->select(['d.id as documentation'])
-		      ->leftJoin(
-			      $db->quoteName('#__swjprojects_documentation', 'd') .
-			      ' ON d.project_id = p.id AND d.state = 1'
-		      );
+		// Check for documentation without multiplying the catalogue rows.
+		$documentation = $db->createQuery()
+			->select('1')
+			->from($db->quoteName('#__swjprojects_documentation', 'd'))
+			->where('d.project_id = ' . $db->quoteName($details . '.id'))
+			->where('d.state = 1');
+		ViewAccess::restrict($db, $documentation, ['d.access'], false);
+		$query->select('CASE WHEN EXISTS (' . $documentation . ') THEN 1 ELSE 0 END AS documentation');
 
 		// Filter by published state
+		ViewAccess::restrictCategory($db, $query, 'c');
 		$published = $this->getState('filter.published');
 		if (is_numeric($published))
 		{
@@ -306,32 +335,39 @@ class ProjectsModel extends ListModel
 		$category = $this->getState('category.id');
 		if (is_numeric($category) && $category > 1)
 		{
-			$subQuery = $db->getQuery(true)
-			               ->select('sub.id')
-			               ->from($db->quoteName('#__swjprojects_categories', 'sub'))
-			               ->innerJoin(
-				               $db->quoteName('#__swjprojects_categories', 'this') .
-				               ' ON sub.lft > this.lft AND sub.rgt < this.rgt'
-			               )
-			               ->where('this.id = ' . (int) $category);
+			$categories = $db->createQuery()
+				->select($db->quoteName('sub.id'))
+				->from($db->quoteName('#__swjprojects_categories', 'sub'))
+				->innerJoin(
+					$db->quoteName('#__swjprojects_categories', 'selected'),
+					$db->quoteName('sub.id') . ' = ' . $db->quoteName('selected.id')
+					. ' OR (' . $db->quoteName('sub.lft') . ' > ' . $db->quoteName('selected.lft')
+					. ' AND ' . $db->quoteName('sub.rgt') . ' < ' . $db->quoteName('selected.rgt') . ')'
+				)
+				->where($db->quoteName('selected.id') . ' = ' . (int) $category);
+			ViewAccess::restrictCategory($db, $categories, 'sub', false);
+			if ($showTeasers)
+			{
+				$categories->where('(details.id IS NOT NULL OR ' . ViewAccess::publishedCategoryCondition($db, 'sub') . ')');
+			}
 
-			$query->leftJoin(
-				$db->quoteName('#__swjprojects_projects_categories', 'pc') .
-				' ON pc.project_id = p.id'
-			)
-			      ->where(
-				      '(c.id =' . (int) $category . ' OR c.id IN (' . $subQuery->__toString() . ')'
-				      . 'OR pc.category_id =' . (int) $category . ' OR pc.category_id IN (' . $subQuery->__toString() . ')' . ')'
-			      );
+			$additional = $db->createQuery()
+				->select('1')
+				->from($db->quoteName('#__swjprojects_projects_categories', 'pc'))
+				->where($db->quoteName('pc.project_id') . ' = ' . $db->quoteName('p.id'))
+				->where($db->quoteName('pc.category_id') . ' IN (' . $categories . ')');
+
+			$query->where('(' . $db->quoteName('c.id') . ' IN (' . $categories . ') OR EXISTS (' . $additional . '))');
 		}
-
-		// Group by
-		$query->group(['p.id']);
 
 		// Add the list ordering clause
 		$ordering  = $this->getState('list.ordering', 'p.ordering');
 		$direction = $this->getState('list.direction', 'ASC');
 		$query->order($db->escape($ordering) . ' ' . $db->escape($direction));
+		if ($showTeasers)
+		{
+			$query->order($db->quoteName('p.id') . ' ASC');
+		}
 
 		return $query;
 	}
@@ -347,17 +383,41 @@ class ProjectsModel extends ListModel
 	{
 		if ($items = parent::getItems())
 		{
-			$categories = $this->getCategories(
+			$projects = array_filter($items, static fn ($item) => empty($item->is_teaser));
+			$categories = $projects ? $this->getCategories(
 				implode(
 					',',
 					array_merge(
-						ArrayHelper::getColumn($items, 'catid'),
-						ArrayHelper::getColumn($items, 'additional_categories')
+						ArrayHelper::getColumn($projects, 'catid'),
+						ArrayHelper::getColumn($projects, 'additional_categories')
 					)
 				)
-			);
+			) : [];
+			$login = null;
 			foreach ($items as &$item)
 			{
+				if (!empty($item->is_teaser))
+				{
+					if ($login === null)
+					{
+						$menu = Factory::getApplication()->getMenu()->getActive();
+						$login = Route::_('index.php?option=com_users&view=login' . ($menu ? '&Itemid=' . $menu->id : ''), false);
+					}
+
+					$link = new Uri($login);
+					$link->setVar('return', base64_encode(RouteHelper::getProjectRoute(
+						$item->teaser_id . ':' . $item->teaser_alias,
+						$item->teaser_catid . ':' . $item->teaser_category_alias
+					)));
+					$item = (object) [
+						'is_teaser' => true,
+						'title'     => $item->title ?: ($item->default_title ?? ''),
+						'introtext' => $item->introtext,
+						'link'      => $link->toString(),
+					];
+					continue;
+				}
+
 				// Set default translates data
 				if ($this->translates['current'] != $this->translates['default'])
 				{
@@ -384,7 +444,7 @@ class ProjectsModel extends ListModel
 				}
 
 				// Set introtext
-				$item->introtext = nl2br($item->introtext);
+				$item->introtext = nl2br($item->introtext ?? '');
 
 				// Set payment
 				$item->payment = new Registry($item->payment);
@@ -522,6 +582,7 @@ class ProjectsModel extends ListModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -645,6 +706,7 @@ class ProjectsModel extends ListModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'child');
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -768,6 +830,7 @@ class ProjectsModel extends ListModel
 			}
 
 			// Filter by published state
+			ViewAccess::restrictCategory($db, $query, 'c');
 			$published = $this->getState('filter.published');
 			if (is_numeric($published))
 			{
@@ -780,9 +843,6 @@ class ProjectsModel extends ListModel
 
 				$query->where('c.state IN (' . $published . ')');
 			}
-
-			// Group by
-			$query->group(['c.id']);
 
 			if ($rows = $db->setQuery($query)->loadObjectList())
 			{

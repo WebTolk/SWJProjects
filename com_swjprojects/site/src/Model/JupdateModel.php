@@ -27,6 +27,8 @@ use Joomla\Filesystem\Folder;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function defined;
 use function implode;
 use function is_array;
@@ -165,7 +167,7 @@ class JUpdateModel extends BaseDatabaseModel
             $pk = $this->getProjectID();
         }
 
-        $hash = ($download_key = $this->getState('download.key')) ? md5($download_key . '_' . $pk) : md5($pk);
+        $hash = md5(serialize(['jupdate', $pk, $this->getState('download.key'), ViewAccess::levels(), $this->translates['current']]));
         if (!isset($this->_data[$hash]))
         {
             $cache = $this->getCache(['cacheTimeout' => $this->cacheTimeout]);
@@ -222,6 +224,8 @@ class JUpdateModel extends BaseDatabaseModel
                             ->where($db->quoteName('p.element') . ' = ' . $db->quote($pk));
 
                 // Filter by published state
+                ViewAccess::restrictCategory($db, $query, 'c');
+                ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
                 if (is_numeric($published))
                 {
@@ -357,6 +361,8 @@ class JUpdateModel extends BaseDatabaseModel
                 }
 
                 // Filter by published state
+                ViewAccess::restrictCategory($db, $query, 'c');
+                ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
                 $published = $this->getState('filter.published');
                 if (is_numeric($published))
                 {
@@ -546,6 +552,8 @@ class JUpdateModel extends BaseDatabaseModel
 //                            ->where($db->quoteName('p.joomla') . ' LIKE' . $db->quote('%"update_server":"1"%'));
 
                 // Filter by published state
+                ViewAccess::restrictCategory($db, $query, 'c');
+                ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
                 if (is_numeric($published))
                 {
@@ -669,9 +677,12 @@ class JUpdateModel extends BaseDatabaseModel
                                ->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
                                ->order($db->escape('lv.hotfix') . ' ' . $db->escape('desc'))
                                ->setLimit(1);
+                ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
                 $query->select('(' . $subQuery->__toString() . ') as version');
 
                 // Filter by published state
+                ViewAccess::restrictCategory($db, $query, 'c');
+                ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
                 if (is_numeric($published))
                 {
@@ -802,14 +813,7 @@ class JUpdateModel extends BaseDatabaseModel
         // Set params state
         $this->setState('params', $mergedParams);
 
-        // Set published && debug state
-        if ($app->getInput()->getInt('debug', 0))
-        {
-            $this->setState('filter.published', [0, 1]);
-            $this->setState('debug', 1);
-        } else
-        {
-            $this->setState('filter.published', 1);
-        }
+        $this->setState('filter.published', 1);
+        $this->setState('debug', $app->getInput()->getInt('debug', 0));
     }
 }

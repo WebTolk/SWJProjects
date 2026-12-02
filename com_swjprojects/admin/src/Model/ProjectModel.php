@@ -13,11 +13,13 @@ namespace Joomla\Component\SWJProjects\Administrator\Model;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Event\Finder\AfterSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Filter\OutputFilter;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
@@ -27,6 +29,8 @@ use Joomla\Utilities\ArrayHelper;
 use function array_diff;
 use function array_filter;
 use function array_intersect;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+
 use function defined;
 use function explode;
 use function file_get_contents;
@@ -38,6 +42,20 @@ use function str_replace;
 
 class ProjectModel extends AdminModel
 {
+	use CleanSiteCacheTrait {
+		cleanCache as private cleanProjectCache;
+	}
+
+	private bool $deferCacheCleaning = false;
+
+	protected function cleanCache($group = null)
+	{
+		if (!$this->deferCacheCleaning)
+		{
+			$this->cleanProjectCache($group);
+		}
+	}
+
 	/**
 	 * Abstract method for getting the form from the model.
 	 *
@@ -59,14 +77,13 @@ class ProjectModel extends AdminModel
 			return false;
 		}
 
-		// Get item id
-		$id = (int) $this->getState('project.id', $app->getInput()->get('id', 0));
-
 		// Modify the form based on Edit State access controls
-		if ($id != 0 && !$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects.project.' . $id))
+		if (!$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');
+			$form->setFieldAttribute('show_noauth', 'disabled', 'true');
+			$form->setFieldAttribute('show_noauth', 'filter', 'unset');
 		}
 
 		return $form;
@@ -438,12 +455,23 @@ class ProjectModel extends AdminModel
 			$data['params'] = $registry->toString('json', ['bitmask' => JSON_UNESCAPED_UNICODE]);
 		}
 
-		if (parent::save($data))
+		// Publish the teaser flag, its translated text and category links together.
+		$db = $this->getDatabase();
+		$db->transactionStart(true);
+		$committed = false;
+		$deferred = $this->deferCacheCleaning;
+		$this->deferCacheCleaning = true;
+
+		try
 		{
+			if (!parent::save($data))
+			{
+				return false;
+			}
+
 			$id = (int) $this->getState($this->getName() . '.id');
 
 			// Save translates
-			$db    = $this->getDatabase();
 			$query = $db->getQuery(true)
 				->delete($db->quoteName('#__swjprojects_translate_projects'))
 				->where('id = ' . $id);
@@ -503,10 +531,37 @@ class ProjectModel extends AdminModel
 				}
 			}
 
-			return $id;
+			$db->transactionCommit(true);
+			$committed = true;
+		}
+		finally
+		{
+			$this->deferCacheCleaning = $deferred;
+			if (!$committed)
+			{
+				$db->transactionRollback(true);
+			}
 		}
 
-		return false;
+		return $id;
+	}
+
+	/**
+	 * Refresh the cache and index after committing the project.
+	 *
+	 * The form controller calls this after save. Callers saving inside their
+	 * own transaction call it only after committing that transaction.
+	 */
+	public function refreshAfterSave(): void
+	{
+		$id = (int) $this->getState($this->getName() . '.id');
+		$this->cleanCache();
+		PluginHelper::importPlugin('finder');
+		$this->getDispatcher()->dispatch('onFinderAfterSave', new AfterSaveEvent('onFinderAfterSave', [
+			'context' => 'com_swjprojects.project.translations',
+			'subject' => (object) ['id' => $id],
+			'isNew'   => (bool) $this->getState($this->getName() . '.new'),
+		]));
 	}
 
 	/**

@@ -23,6 +23,8 @@ use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\Utilities\ArrayHelper;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function defined;
 use function implode;
 use function is_array;
@@ -109,16 +111,8 @@ class DownloadModel extends BaseDatabaseModel
 		$this->setState('project.element', $app->getInput()->get('element', ''));
 		$this->setState('download.key', $app->getInput()->getCmd('download_key', ''));
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0))
-		{
-			$this->setState('filter.published', array(0, 1));
-			$this->setState('debug', 1);
-		}
-		else
-		{
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 	}
 
 	/**
@@ -159,6 +153,8 @@ class DownloadModel extends BaseDatabaseModel
 					->where('v.id =' . (int) $pk);
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -248,6 +244,8 @@ class DownloadModel extends BaseDatabaseModel
 					->where('p.id =' . (int) $pk);
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -327,6 +325,8 @@ class DownloadModel extends BaseDatabaseModel
 					->where($db->quoteName('p.element') . ' = ' . $db->quote($pk));
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{

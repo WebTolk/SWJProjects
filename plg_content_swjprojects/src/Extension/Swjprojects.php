@@ -187,9 +187,9 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
 			->createModel('Project', 'Site', ['ignore_request' => true]);
 		$params = ComponentHelper::getParams('com_swjprojects');
 		$model->setState('params', $params);
-		$project = $model->getItem($pk);
+		$model->setState('filter.published', 1);
 
-		return $project;
+		return $model->getItem($pk);
 	}
 
 	/**

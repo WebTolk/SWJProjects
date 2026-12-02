@@ -26,6 +26,8 @@ use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Database\QueryInterface;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function array_merge;
 use function array_unique;
 use function boolval;
@@ -155,6 +157,7 @@ class UserkeysModel extends ListModel
 
 		$query->where($db->quoteName('uk.state').' = '.$db->quote(1));
 		$query->where($db->quoteName('uk.user').' = '.$db->quote($this->getState('user.id')));
+		$query->where($db->quoteName('uk.user') . ' > 0');
 
 		// Filter by search
 		$search = $this->getState('filter.search');
@@ -193,6 +196,11 @@ class UserkeysModel extends ListModel
 	 */
 	public function getItems()
 	{
+		if ($this->getState('user.id') < 1)
+		{
+			return [];
+		}
+
 		if ($items = parent::getItems())
 		{
 
@@ -278,8 +286,11 @@ class UserkeysModel extends ListModel
 			$query = $db->getQuery(true)
 				->select(['p.id', 'p.element', 'p.catid', 'p.ordering'])
 				->from($db->quoteName('#__swjprojects_projects', 'p'))
+				->leftJoin($db->quoteName('#__swjprojects_categories', 'c'), 'c.id = p.catid')
 				->where($db->quoteName('p.id').' IN (' . implode(',', $get) . ')')
 				->where($db->quoteName('p.state').' = '.$db->quote(1));
+			ViewAccess::restrictCategory($db, $query, 'c');
+			ViewAccess::restrict($db, $query, ['p.access']);
 
 			// Join over translates
 			$translate = $this->translate;

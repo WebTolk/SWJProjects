@@ -81,8 +81,8 @@ $columns = 6;
 							data-direction="<?php echo strtolower($listDirn); ?>" data-nested="false"<?php endif; ?>>
 						<?php foreach ($this->items as $i => $item) :
 							$orderKey = array_search($item->id, $this->ordering[$item->parent_id]);
-							$canEdit = $user->authorise('core.edit', 'com_swjprojects.category.' . $item->id);
-							$canChange = $user->authorise('core.edit.state', 'com_swjprojects.category.' . $item->id);
+							$canEdit = $user->authorise('core.edit', 'com_swjprojects');
+							$canChange = $user->authorise('core.edit.state', 'com_swjprojects');
 							$link = ($canEdit) ? Route::_('index.php?option=com_swjprojects&task=category.edit&id='
 								. $item->id) : '';
 							// Get the parents of item for sorting

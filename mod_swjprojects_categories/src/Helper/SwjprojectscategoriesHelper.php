@@ -33,6 +33,7 @@ class SwjprojectscategoriesHelper
 
         $model->setState('params', Factory::getApplication()->getParams());
         $model->setState('filter.published', 1);
+        $model->setState('filter.viewing_access', true);
         $model->setState('list.limit', $params->get('limit', 5));
 
         $ordering = $params->get('ordering');

@@ -43,6 +43,11 @@ class CategoriesController extends AdminController
 	{
 		Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
 
+		if (!$this->app->getIdentity()->authorise('core.admin', 'com_swjprojects'))
+		{
+			throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+		}
+
 		$this->setRedirect(Route::_('index.php?option=com_swjprojects&view=categories', false));
 
 		if ($this->getModel()->rebuild())

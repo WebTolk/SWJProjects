@@ -25,6 +25,8 @@ use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function array_unique;
 use function defined;
 use function explode;
@@ -138,13 +140,8 @@ class DocumentModel extends ItemModel
 		// Set params state
 		$this->setState('params', $mergedParams);
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0)) {
-			$this->setState('filter.published', array(0, 1));
-			$this->setState('debug', 1);
-		} else {
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 	}
 
 	/**
@@ -217,6 +214,7 @@ class DocumentModel extends ItemModel
 					->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
 					->order($db->escape('lv.hotfix') . ' ' . $db->escape('desc'))
 					->setLimit(1);
+				ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
 				$query->select('(' . $subQuery->__toString() . ') as last_version');
 
 				// Count over versions for download counter
@@ -226,9 +224,12 @@ class DocumentModel extends ItemModel
 					->from($db->quoteName('#__swjprojects_versions', 'dc'))
 					->where($db->quoteName('dc.project_id') . ' = ' . $db->quoteName('p.id'))
 					->where($db->quoteName('dc.state') . ' = ' . $db->quote('1'));
+				ViewAccess::restrict($db, $subQuerySumDownloads, ['dc.access'], false);
 				$query->select('(' . (string) $subQuerySumDownloads . ') AS ' . $db->quoteName('downloads'));
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'd.access']);
 				$published = $this->getState('filter.published', 1);
 
 				if (is_numeric($published)) {
@@ -402,6 +403,7 @@ class DocumentModel extends ItemModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'child');
 				$published = $this->getState('filter.published');
 				if (is_numeric($published)) {
 					$query->where('c.state = ' . (int)$published)
@@ -500,6 +502,7 @@ class DocumentModel extends ItemModel
 			}
 
 			// Filter by published state
+			ViewAccess::restrictCategory($db, $query, 'c');
 			$published = $this->getState('filter.published');
 			if (is_numeric($published)) {
 				$query->where('c.state = ' . (int)$published);

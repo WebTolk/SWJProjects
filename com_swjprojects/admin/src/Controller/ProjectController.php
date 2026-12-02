@@ -12,6 +12,8 @@
 namespace Joomla\Component\SWJProjects\Administrator\Controller;
 
 use Joomla\CMS\MVC\Controller\FormController;
+use Joomla\CMS\MVC\Model\BaseDatabaseModel;
+use Joomla\Component\SWJProjects\Administrator\Model\ProjectModel;
 
 use function defined;
 
@@ -27,4 +29,12 @@ class ProjectController extends FormController
 	 * @since  1.0.0
 	 */
 	protected $text_prefix = 'COM_SWJPROJECTS_PROJECT';
+
+	protected function postSaveHook(BaseDatabaseModel $model, $validData = [])
+	{
+		if ($model instanceof ProjectModel)
+		{
+			$model->refreshAfterSave();
+		}
+	}
 }

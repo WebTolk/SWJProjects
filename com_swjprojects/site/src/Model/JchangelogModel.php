@@ -24,6 +24,8 @@ use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 use SimpleXMLElement;
 
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function defined;
 use function implode;
 use function is_array;
@@ -139,7 +141,7 @@ class JchangelogModel extends BaseDatabaseModel
 		}
 
 
-		$hash = md5('changelog' . $pk);
+		$hash = md5(serialize(['changelog', $pk, ViewAccess::levels(), Factory::getApplication()->getLanguage()->getTag()]));
 
 		if (!isset($this->_data[$hash]))
 		{
@@ -200,6 +202,8 @@ class JchangelogModel extends BaseDatabaseModel
 					->where($db->quoteName('p.element') . ' = ' . $db->quote($pk));
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -295,6 +299,11 @@ class JchangelogModel extends BaseDatabaseModel
 					->leftJoin($db->quoteName('#__swjprojects_projects', 'p'), $db->quoteName('p.id').' = ' . $db->quoteName('v.project_id'));
 
 				// Filter by published state
+				$query->leftJoin($db->quoteName('#__swjprojects_categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('p.catid'));
+				$query->where($db->quoteName('c.state') . ' = 1')
+					->where($db->quoteName('p.state') . ' = 1');
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -414,15 +423,7 @@ class JchangelogModel extends BaseDatabaseModel
 		// Set params state
 		$this->setState('params', $mergedParams);
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0))
-		{
-			$this->setState('filter.published', [0, 1]);
-			$this->setState('debug', 1);
-		}
-		else
-		{
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 	}
 }

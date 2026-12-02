@@ -18,6 +18,7 @@ use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
 use Joomla\Registry\Registry;
 use function defined;
 use function explode;
@@ -25,6 +26,8 @@ use function implode;
 
 class KeyModel extends AdminModel
 {
+	use CleanSiteCacheTrait;
+
 	/**
 	 * Method to get key data.
 	 *
@@ -85,11 +88,8 @@ class KeyModel extends AdminModel
 			return false;
 		}
 
-		// Get item id
-		$id = (int) $this->getState('key.id', Factory::getApplication()->getInput()->get('id', 0));
-
 		// Modify the form based on Edit State access controls
-		if ($id != 0 && !Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects.key.' . $id))
+		if (!Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');
@@ -160,12 +160,6 @@ class KeyModel extends AdminModel
 		if ((isset($data['date_start']) || $isNew) && empty($data['date_start']))
 		{
 			$data['date_start'] = Factory::getDate()->toSql();
-		}
-
-		// Prepare date_end field data
-		if (isset($data['date_end']) && empty($data['date_end']))
-		{
-			$data['date_end'] = $this->getDatabase()->getNullDate();
 		}
 
 		// Prepare plugins field data

@@ -21,10 +21,12 @@ use Joomla\Component\Finder\Administrator\Indexer\Indexer;
 use Joomla\Component\Finder\Administrator\Indexer\Result;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\DatabaseQuery;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Registry\Registry;
+
 use function array_merge;
 use function defined;
 
@@ -120,11 +122,16 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 	 */
 	public function onFinderCategoryChangeState(FinderEvent\AfterCategoryChangeStateEvent $event)
 	{
-//		// Make sure we're handling com_swjprojects categories.
-//		if ($event->getExtension() === 'com_swjprojects')
-//		{
-//			$this->categoryStateChange($event->getPks(), $event->getValue());
-//		}
+		$context = 'com_swjprojects.category';
+		if ($event->getExtension() !== 'com_swjprojects')
+		{
+			return;
+		}
+
+		foreach ($event->getPks() as $id)
+		{
+			$this->refreshIndex($context, (int) $id);
+		}
 	}
 
 	/**
@@ -139,24 +146,33 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 	 */
 	public function onFinderAfterDelete(FinderEvent\AfterDeleteEvent $event): void
 	{
-//		$context = $event->getContext();
-//		$table   = $event->getItem();
-//
-//		if ($context === 'com_swjprojects.project')
-//		{
-//			$id = $table->id;
-//		}
-//		elseif ($context === 'com_finder.index')
-//		{
-//			$id = $table->link_id;
-//		}
-//		else
-//		{
-//			return;
-//		}
-//
-//		// Remove item from the index.
-//		$this->remove($id);
+		if ($event->getContext() !== 'com_swjprojects.project')
+		{
+			return;
+		}
+
+		$this->remove((int) $event->getItem()->id);
+	}
+
+	/**
+	 * Remove the Finder link and every URL indexed for its translations.
+	 */
+	protected function remove($id, $removeTaxonomies = true)
+	{
+		$url = $this->getUrl((int) $id, $this->extension, $this->layout);
+		$db = $this->getDatabase();
+		$translatedUrl = $db->escape($url, true) . '&lang=%';
+		$query = $db->createQuery()->select($db->quoteName('link_id'))
+			->from($db->quoteName('#__finder_links'))
+			->where([$db->quoteName('url') . ' = :url', $db->quoteName('url') . ' LIKE :translated'], 'OR')
+			->bind(':url', $url)->bind(':translated', $translatedUrl);
+
+		foreach ($db->setQuery($query)->loadColumn() as $linkId)
+		{
+			$this->indexer->remove((int) $linkId, $removeTaxonomies);
+		}
+
+		return true;
 	}
 
 	/**
@@ -174,33 +190,41 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 	 */
 	public function onFinderAfterSave(FinderEvent\AfterSaveEvent $event): void
 	{
-//		$context = $event->getContext();
-//		$row     = $event->getItem();
-//		$isNew   = $event->getIsNew();
-//
-//		// We only want to handle projects here.
-//		if ($context === 'com_swjprojects.project' || $context === 'com_swjprojects.form')
-//		{
-//			// Check if the access levels are different.
-//			if (!$isNew && $this->old_access != $row->access)
-//			{
-//				// Process the change.
-//				$this->itemAccessChange($row);
-//			}
-//
-//			// Reindex the item.
-//			$this->reindex($row->id);
-//		}
-//
-//		// Check for access changes in the category.
-//		if ($context === 'com_swjprojects.category')
-//		{
-//			// Check if the access levels are different.
-//			if (!$isNew && $this->old_cataccess != $row->access)
-//			{
-//				$this->categoryAccessChange($row);
-//			}
-//		}
+		$context = $event->getContext();
+		$id      = (int) ($event->getItem()->id ?? 0);
+
+		if ($id < 1 || !in_array($context, ['com_swjprojects.project.translations', 'com_swjprojects.category'], true))
+		{
+			return;
+		}
+
+		$this->refreshIndex(str_replace('.translations', '', $context), $id);
+	}
+
+	private function refreshIndex(string $context, int $id): void
+	{
+		$ids = [$id];
+		if ($context !== 'com_swjprojects.project')
+		{
+			$db = $this->getDatabase();
+			$query = $db->createQuery()->select($db->quoteName('p.id'))
+				->from($db->quoteName('#__swjprojects_projects', 'p'));
+			$filter = 'p.id';
+			if ($context === 'com_swjprojects.category')
+			{
+				$query->innerJoin($db->quoteName('#__swjprojects_categories', 'c'), 'c.id = p.catid')
+					->innerJoin($db->quoteName('#__swjprojects_categories', 'ancestor'), 'ancestor.lft <= c.lft AND ancestor.rgt >= c.rgt');
+				$filter = 'ancestor.id';
+			}
+			$query->where($db->quoteName($filter) . ' = :itemId')->bind(':itemId', $id, \Joomla\Database\ParameterType::INTEGER);
+			$ids = $db->setQuery($query)->loadColumn();
+		}
+
+		foreach ($ids as $itemId)
+		{
+			$this->remove((int) $itemId, false);
+			$this->reindex((int) $itemId);
+		}
 	}
 
 	/**
@@ -256,21 +280,16 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 	 */
 	public function onFinderChangeState(FinderEvent\AfterChangeStateEvent $event)
 	{
-//		$context = $event->getContext();
-//		$pks     = $event->getPks();
-//		$value   = $event->getValue();
-//
-//		// We only want to handle projects here.
-//		if ($context === 'com_swjprojects.project' || $context === 'com_swjprojects.form')
-//		{
-//			$this->itemStateChange($pks, $value);
-//		}
-//
-//		// Handle when the plugin is disabled.
-//		if ($context === 'com_plugins.plugin' && $value === 0)
-//		{
-//			$this->pluginDisable($pks);
-//		}
+		$context = $event->getContext();
+		if (!in_array($context, ['com_swjprojects.project', 'com_swjprojects.category'], true))
+		{
+			return;
+		}
+
+		foreach ($event->getPks() as $id)
+		{
+			$this->refreshIndex($context, (int) $id);
+		}
 	}
 
 	/**
@@ -317,6 +336,10 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 
 		// Translate the state. projects should only be published if the category is published.
 		$item->state = $this->translateState($item->state, $item->cat_state);
+		if ((int) $item->visible !== 1)
+		{
+			$item->state = 0;
+		}
 
 		// Get taxonomies to display
 		$taxonomies = $this->params->get('taxonomies', ['type', 'category', 'language']);
@@ -327,7 +350,17 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 			$item->addTaxonomy('Type', 'Project');
 		}
 
-		$item->access = 1;
+		$levels = ViewAccess::finderRestrictions(
+			(int) $item->item_access,
+			(int) $item->first_category_access,
+			(int) $item->last_category_access
+		);
+		$item->access = $levels[0] ?? ViewAccess::PUBLIC_LEVEL;
+		if (count($levels) > 1)
+		{
+			// Finder stores one access level. A link requiring both levels must not leak.
+			$item->state = 0;
+		}
 		foreach ($translates as $translate)
 		{
 			$item->language = $translate->language;
@@ -371,9 +404,9 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 			}
 
 			// Add the category taxonomy data.
-			if (\in_array('category', $taxonomies))
+			if (count($levels) < 2 && \in_array('category', $taxonomies))
 			{
-				$item->addTaxonomy('Category', $translate->category, 1, 1, $item->language);
+				$item->addTaxonomy('Category', $translate->category ?? '', 1, (int) ($item->first_category_access ?: ViewAccess::PUBLIC_LEVEL), $item->language);
 			}
 
 			// Add the language taxonomy data.
@@ -491,8 +524,11 @@ final class Swjprojects extends Adapter implements SubscriberInterface
 				'a.params'
 			]))
 			->select($db->quoteName('c.state', 'cat_state'))
+			->select($db->quoteName('a.access', 'item_access'))
 			->from($db->quoteName('#__swjprojects_projects', 'a'))
 			->innerJoin($db->quoteName('#__swjprojects_categories', 'c'), 'a.catid = c.id');
+
+		ViewAccess::selectCategoryLevels($db, $query);
 
 		return $query;
 	}

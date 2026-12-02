@@ -22,6 +22,10 @@
 			   layout="joomla.form.field.list-fancy-select">
 			<option value="">COM_SWJPROJECTS_PROJECT_SELECT</option>
 		</field>
+		<field name="access" type="accesslevel" label="JFIELD_ACCESS_LABEL"
+		       description="JFIELD_ACCESS_DESC" default="0" filter="uint">
+			<option value="0">JGLOBAL_INHERIT</option>
+		</field>
 		<field name="state" type="list"
 			   label="JSTATUS"
 			   description="JFIELD_PUBLISHED_DESC"

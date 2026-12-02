@@ -70,6 +70,7 @@ class ImagesController extends BaseController
 		$pk       = $this->input->getInt('pk');
 		$filename = $this->input->getCmd('filename');
 		$language = $this->input->getCmd('language');
+		$this->checkImageEditAccess($section, $pk);
 
 		// Delete image
 		return ($result = ImagesHelper::deleteImage($section, $pk, $filename, $language)) ? $this->setResponse($result)
@@ -96,6 +97,7 @@ class ImagesController extends BaseController
 		$language = $this->input->getCmd('language');
 		$images   = $this->input->files->get('images', array(), 'array');
 		$image    = (!empty($images[0])) ? $images[0] : false;
+		$this->checkImageEditAccess($section, $pk);
 
 		// Check image
 		if (!$image)
@@ -167,6 +169,7 @@ class ImagesController extends BaseController
 		$language = $this->input->getCmd('language');
 		$values   = new Registry($this->input->get('values', '', 'raw'));
 		$images   = $this->input->files->get('images', false, 'array');
+		$this->checkImageEditAccess($section, $pk);
 
 		// Check images
 		if (!$images)
@@ -201,6 +204,7 @@ class ImagesController extends BaseController
 		$filename = $this->input->getCmd('filename');
 		$images   = $this->input->files->get('images', array(), 'array');
 		$image    = (!empty($images[0])) ? $images[0] : false;
+		$this->checkImageEditAccess($section, $pk);
 
 		// Check image
 		if (!$image)
@@ -233,10 +237,23 @@ class ImagesController extends BaseController
 		$folder   = $this->input->getCmd('folder');
 		$language = $this->input->getCmd('language');
 		$filename = $this->input->getCmd('filename');
+		$this->checkImageEditAccess($section, $pk);
 
 		// Delete images
 		return ($result = ImagesHelper::deleteImages($section, $pk, $folder, $language, $filename)) ? $this->setResponse($result)
 			: $this->setResponse($result, Text::_('COM_SWJPROJECTS_ERROR_IMAGE_NOT_DELETED'), true);
+	}
+
+	private function checkImageEditAccess(?string $section, int $pk): void
+	{
+		$sections = ['categories', 'projects', 'documentation', 'versions', 'maintainers'];
+		$action   = $pk > 0 ? 'core.edit' : 'core.create';
+
+		if ($pk < 0 || !in_array($section, $sections, true)
+			|| !$this->app->getIdentity()->authorise($action, 'com_swjprojects'))
+		{
+			$this->setResponse(null, Text::_('JERROR_ALERTNOAUTHOR'), true);
+		}
 	}
 
 	/**

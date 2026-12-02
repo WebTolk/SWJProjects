@@ -30,6 +30,8 @@ use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function array_unique;
 use function defined;
 use function explode;
@@ -162,16 +164,8 @@ class ProjectModel extends ItemModel
 		// Set params state
 		$this->setState('params', $mergedParams);
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0))
-		{
-			$this->setState('filter.published', [0, 1]);
-			$this->setState('debug', 1);
-		}
-		else
-		{
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 	}
 
 	/**
@@ -267,23 +261,19 @@ class ProjectModel extends ItemModel
 					->from($db->quoteName('#__swjprojects_versions', 'dc'))
 					->where($db->quoteName('dc.project_id') . ' = ' . $db->quoteName('p.id'))
 					->where($db->quoteName('dc.state') . ' = ' . $db->quote('1'));
+				ViewAccess::restrict($db, $subQuerySumDownloads, ['dc.access'], false);
 				$query->select('(' . (string) $subQuerySumDownloads . ') AS ' . $db->quoteName('downloads'));
-
-				// Join over versions for joomla versions
-				$subQuery = $db->getQuery(true)
-				               ->select(['GROUP_CONCAT(joomla_version SEPARATOR ",")'])
-				               ->from($db->quoteName('#__swjprojects_versions', 'jv'))
-				               ->where('jv.project_id = p.id');
-				$query->select('(' . $subQuery->__toString() . ') as joomla_versions');
 
 				// Join over documentation for documentation link
 				$query->select(['d.id as documentation'])
 				      ->leftJoin(
 					      $db->quoteName('#__swjprojects_documentation', 'd') .
-					      ' ON d.project_id = p.id AND d.state = 1'
+					      ' ON d.project_id = p.id AND d.state = 1 AND ' . ViewAccess::condition($db, $query, 'd.access')
 				      );
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -307,6 +297,17 @@ class ProjectModel extends ItemModel
 				{
 					throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
 				}
+
+				// Read compatibility from the published versions this user can see.
+				$compatibility = $db->createQuery()
+					->select($db->quoteName('jv.joomla_version'))
+					->from($db->quoteName('#__swjprojects_versions', 'jv'))
+					->where('jv.project_id = ' . (int) $data->id)
+					->where('jv.state = 1')
+					->where($db->quoteName('jv.joomla_version') . ' IS NOT NULL');
+				ViewAccess::restrict($db, $compatibility, ['jv.access']);
+				$versions = $db->setQuery($compatibility)->loadColumn();
+				$data->joomla_versions = $versions ? implode(',', $versions) : null;
 
 				// Set default translates data
 				if ($this->translates['current'] != $this->translates['default'])
@@ -349,7 +350,7 @@ class ProjectModel extends ItemModel
 				}
 
 				// Set introtext
-				$data->introtext = nl2br($data->introtext);
+				$data->introtext = nl2br($data->introtext ?? '');
 
 				// Set payment
 				$data->payment = new Registry($data->payment);
@@ -517,6 +518,7 @@ class ProjectModel extends ItemModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'child');
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -637,6 +639,8 @@ class ProjectModel extends ItemModel
 					            ->where('p.id = ' . (int) $pk);
 
 					// Filter by published state
+					ViewAccess::restrictCategory($db, $query, 'c');
+					ViewAccess::restrict($db, $query, ['p.access']);
 					$published = $this->getState('filter.published');
 					if (is_numeric($published))
 					{
@@ -711,6 +715,8 @@ class ProjectModel extends ItemModel
 						}
 
 						// Filter by published state
+						ViewAccess::restrictCategory($db, $query, 'c');
+						ViewAccess::restrict($db, $query, ['p.access']);
 						$published = $this->getState('filter.published');
 						if (is_numeric($published))
 						{
@@ -841,6 +847,8 @@ class ProjectModel extends ItemModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -991,6 +999,7 @@ class ProjectModel extends ItemModel
 			}
 
 			// Filter by published state
+			ViewAccess::restrictCategory($db, $query, 'c');
 			$published = $this->getState('filter.published');
 			if (is_numeric($published))
 			{
@@ -1003,9 +1012,6 @@ class ProjectModel extends ItemModel
 
 				$query->where('c.state IN (' . $published . ')');
 			}
-
-			// Group by
-			$query->group(['c.id']);
 
 			if ($rows = $db->setQuery($query)->loadObjectList())
 			{

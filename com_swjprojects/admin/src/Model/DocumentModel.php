@@ -13,15 +13,19 @@ namespace Joomla\Component\SWJProjects\Administrator\Model;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Event\Finder\AfterSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Filter\OutputFilter;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Registry\Registry;
 use Joomla\String\StringHelper;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+
 use function defined;
 use function file_get_contents;
 use function implode;
@@ -32,6 +36,8 @@ use function str_replace;
 
 class DocumentModel extends AdminModel
 {
+	use CleanSiteCacheTrait;
+
 	/**
 	 * Project object.
 	 *
@@ -140,11 +146,8 @@ class DocumentModel extends AdminModel
 			return false;
 		}
 
-		// Get item id
-		$id = (int) $this->getState('document.id', Factory::getApplication()->input->get('id', 0));
-
 		// Modify the form based on Edit State access controls
-		if ($id != 0 && !Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects.document.' . $id))
+		if (!Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');
@@ -389,6 +392,13 @@ class DocumentModel extends AdminModel
 
 				$db->insertObject('#__swjprojects_translate_documentation', $translate);
 			}
+
+			PluginHelper::importPlugin('finder');
+			$this->getDispatcher()->dispatch('onFinderAfterSave', new AfterSaveEvent('onFinderAfterSave', [
+				'context' => 'com_swjprojects.document.translations',
+				'subject' => (object) ['id' => (int) $id],
+				'isNew'   => empty($data['id']),
+			]));
 
 			return $id;
 		}

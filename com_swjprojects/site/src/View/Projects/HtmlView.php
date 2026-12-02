@@ -104,6 +104,7 @@ class HtmlView extends BaseHtmlView
 	{
         $app = Factory::getApplication();
         $model = $this->getModel();
+		$model->setState('list.show_noauth', (bool) $app->getIdentity()->guest);
 		$this->state      = $model->getState();
 		$this->params     = $this->state->get('params');
 		$this->items      = $model->getItems();
@@ -159,6 +160,10 @@ class HtmlView extends BaseHtmlView
 
 		foreach ($this->items as &$item)
 		{
+			if (!empty($item->is_teaser))
+			{
+				continue;
+			}
 
 			// Extra content from events for each project
 			$item->event   = new \stdClass();

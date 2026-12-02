@@ -21,6 +21,7 @@ use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\MaintainerLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
 use Joomla\Registry\Registry;
 use Joomla\String\StringHelper;
 use Joomla\Utilities\ArrayHelper;
@@ -41,6 +42,8 @@ use const FILTER_VALIDATE_URL;
 
 class MaintainerModel extends AdminModel
 {
+	use CleanSiteCacheTrait;
+
 	/**
 	 * Method to get the data that should be injected in the form.
 	 *
@@ -86,9 +89,7 @@ class MaintainerModel extends AdminModel
 			return false;
 		}
 
-		$id = (int) $this->getState('maintainer.id', $app->getInput()->get('id', 0));
-
-		if ($id !== 0 && !$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects.maintainer.' . $id))
+		if (!$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');

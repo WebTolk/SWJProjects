@@ -86,8 +86,8 @@ $columns = 9;
 						</tfoot>
 						<tbody>
 						<?php foreach ($this->items as $i => $item) :
-							$canEdit = $user->authorise('core.edit', 'com_swjprojects.key.' . $item->id);
-							$canChange = $user->authorise('core.edit.state', 'com_swjprojects.key.' . $item->id);
+							$canEdit = $user->authorise('core.edit', 'com_swjprojects');
+							$canChange = $user->authorise('core.edit.state', 'com_swjprojects');
 							$link = ($canEdit) ? Route::_('index.php?option=com_swjprojects&task=key.edit&id='
 								. $item->id) : '';
 							?>
@@ -123,10 +123,10 @@ $columns = 9;
 									<?php echo implode(', ', ArrayHelper::getColumn($item->projects, 'title')); ?>
 								</td>
 								<td class="d-none d-md-table-cell">
-									<?php echo HTMLHelper::_('date', $item->date_start, Text::_('DATE_FORMAT_LC5')); ?>
+									<?php echo $item->date_start ? HTMLHelper::_('date', $item->date_start, Text::_('DATE_FORMAT_LC5')) : Text::_('JNONE'); ?>
 								</td>
 								<td class="d-none d-md-table-cell">
-									<?php echo ($item->date_end > 0) ?
+									<?php echo $item->date_end ?
 										HTMLHelper::_('date', $item->date_end, Text::_('DATE_FORMAT_LC5'))
 										: Text::_('JNEVER'); ?>
 								</td>

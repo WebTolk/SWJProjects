@@ -57,7 +57,11 @@ $title = ($this->category->id > 1) ? $this->category->title
                 // Итератор для определения 1-го итема и включения loading=lazy для картинки
                 $i = 0;
 
-                foreach ($this->items as $item): ?>
+                foreach ($this->items as $item):
+                    if (!empty($item->is_teaser)):
+                        echo LayoutHelper::render('components.swjprojects.project.teaser', ['item' => $item]);
+                        continue;
+                    endif; ?>
                     <article class="project col mb-3 mb-md-0 shadow-hover">
                         <?php
                         // Get content from plugins

@@ -9,7 +9,7 @@
  * @since         1.0.0
  */
 
-use Joomla\CMS\Date\Date;
+
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
@@ -24,6 +24,7 @@ Text::script('MESSAGE');
 Text::script('COM_SWJPROJECTS_USER_KEYS_KEY_SUCCESSFULLY_COPYED');
 Text::script('COM_SWJPROJECTS_USER_KEYS_KEY_NOT_COPYED');
 
+$now = Factory::getDate()->toSql();
 $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
 $wa->registerAndUseScript('com_swjprojects.userkeys.copykey','com_swjprojects/copy-userkey.js', ['version' => 'auto', 'relative' => true]);
 
@@ -40,21 +41,10 @@ $wa->registerAndUseScript('com_swjprojects.userkeys.copykey','com_swjprojects/co
         <div class="userkeyslist">
             <div class="d-flex flex-column">
 				<?php foreach ($this->items as $item) :
-					// All is fine
-					$downloadAble = true;
-					// By downloads count
-					$limit = ($item->limit && $item->limit_count == 0) ? false : true;
-
-					// By datetime
-
-					$date_expired = (
-						((new Date())->toUnix()) > (new Date($item->date_end))->toUnix()
-					) ? false : true;
-
-					if ($limit == false || $date_expired == false)
-					{
-						$downloadAble = false;
-					}
+					$limit = !($item->limit && $item->limit_count == 0);
+					$started = empty($item->date_start) || $item->date_start <= $now;
+					$expired = !empty($item->date_end) && $item->date_end < $now;
+					$downloadAble = $limit && $started && !$expired;
 
 					?>
                     <div class="card mb-3 <?php echo(!$downloadAble ? 'border-danger' : ''); ?>">
@@ -101,7 +91,7 @@ $wa->registerAndUseScript('com_swjprojects.userkeys.copykey','com_swjprojects/co
 	                            <?php if(!empty($item->date_end)):?>
                                 <div class="col-12 col-md-6 col-lg-3"><span
                                             class="fw-bold"><?php echo Text::_('COM_SWJPROJECTS_USER_KEYS_DATE_END'); ?></span>:
-                                    <span class="badge <?php echo(!$date_expired ? 'bg-danger' : 'bg-success'); ?>"><?php echo HTMLHelper::date($item->date_end, 'DATE_FORMAT_LC4'); ?></span>
+                                    <span class="badge <?php echo($expired ? 'bg-danger' : 'bg-success'); ?>"><?php echo HTMLHelper::date($item->date_end, 'DATE_FORMAT_LC4'); ?></span>
                                 </div>
 	                            <?php endif;?>
                             </div>

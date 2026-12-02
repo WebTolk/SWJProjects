@@ -90,8 +90,8 @@ $columns = 8;
 						<tbody <?php if ($saveOrder) : ?> class="js-draggable" data-url="<?php echo $saveOrderingUrl; ?>"
 							data-direction="<?php echo strtolower($listDirn); ?>" data-nested="true"<?php endif; ?>>
 						<?php foreach ($this->items as $i => $item) :
-							$canEdit = $user->authorise('core.edit', 'com_swjprojects.document.' . $item->id);
-							$canChange = $user->authorise('core.edit.state', 'com_swjprojects.document.' . $item->id);
+							$canEdit = $user->authorise('core.edit', 'com_swjprojects');
+							$canChange = $user->authorise('core.edit.state', 'com_swjprojects');
 							$link = ($canEdit) ? Route::_('index.php?option=com_swjprojects&task=document.edit&id='
 								. $item->id) : '';
 							?>

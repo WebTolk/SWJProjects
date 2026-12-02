@@ -18,6 +18,7 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use function defined;
 use function preg_match;
+use function strtolower;
 use function urldecode;
 
 defined('_JEXEC') or die;
@@ -47,11 +48,12 @@ class DisplayController extends BaseController
 	 */
 	public function display($cachable = false, $urlparams = [])
 	{
-		$cachable = true;
+		$cachable = false;
 
-		$view         = $this->input->get('view', $this->default_view);
+		$view = strtolower($this->input->getCmd('view', $this->default_view));
+		$task = strtolower($this->input->getCmd('task', ''));
 		// Duplicates protection
-		if ($this->app->getParams()->get('duplicates_protection', 1))
+		if ($this->app->get('sef') && $this->app->getParams()->get('duplicates_protection', 1))
 		{
 
 			$id           = $this->input->get('id', 0, 'raw');
@@ -111,19 +113,19 @@ class DisplayController extends BaseController
 			{
 				$uri       = Uri::getInstance();
 				$root      = $uri->toString(['scheme', 'host', 'port']);
-				$canonical = Uri::getInstance(Route::_($link))->toString();
+				$canonical = Route::_($link, false);
 				$current   = $uri->toString(array('path', 'query', 'fragment'));
 
 				if ($current !== $canonical)
 				{
 					$this->app
 						->getDocument()
-						->addCustomTag('<link href="' . $root . $canonical . '" rel="canonical"/>');
+						->addCustomTag('<link href="' . htmlspecialchars($root . $canonical, ENT_QUOTES, 'UTF-8') . '" rel="canonical"/>');
 
-					$redirect = Uri::getInstance(Route::_($link));
+					$redirect = new Uri($canonical);
 					foreach ($uri->getQuery(true) as $key => $value)
 					{
-						if (!empty($value) && (preg_match('#^utm_#', $key) || $key == 'start' || $key == 'debug'))
+						if (!empty($value) && (preg_match('#^utm_#', $key) || $key == 'start' || $key == 'limitstart' || $key == 'debug'))
 						{
 							$redirect->setVar($key, $value);
 						}
@@ -139,12 +141,21 @@ class DisplayController extends BaseController
 		}
 
 		// Cache
-		if ($view !== 'jchangelog'
-			&& $view !== 'jupdate'
-			&& $view !== 'download'
-			&& $this->input->get('task') !== 'download')
+		if ($this->app->get('caching') >= 1 && $this->input->getMethod() === 'GET'
+			&& !in_array($view, ['jchangelog', 'jupdate', 'download', 'userkeys'], true)
+			&& $task !== 'download' && $this->app->getDocument()->getType() === 'html')
 		{
-			$cachable  = true;
+			$user = $this->app->getIdentity();
+			$groups = array_map('intval', $user->getAuthorisedGroups());
+			$levels = array_map('intval', $user->getAuthorisedViewLevels());
+			sort($groups, SORT_NUMERIC);
+			sort($levels, SORT_NUMERIC);
+
+			// Joomla's view cache hashes registered input values. Supply this one from
+			// the identity, keeping every partition in the component's purgeable group.
+			$scope = hash('sha256', serialize([(int) $user->id, $groups, $levels, $this->app->getLanguage()->getTag()]));
+			$this->app->getInput()->set('swjprojects_cache_scope', $scope);
+			$cachable = true;
 			$urlparams = [
 				'id'            => 'INT',
 				'catid'         => 'INT',
@@ -152,12 +163,15 @@ class DisplayController extends BaseController
 				'element'       => 'STRING',
 				'limit'         => 'UINT',
 				'limitstart'    => 'UINT',
+				'start'         => 'UINT',
 				'showall'       => 'INT',
 				'return'        => 'BASE64',
 				'filter'        => 'STRING',
 				'filter-search' => 'STRING',
 				'lang'          => 'CMD',
-				'Itemid'        => 'INT'
+				'Itemid'        => 'INT',
+				'debug'         => 'INT',
+				'swjprojects_cache_scope' => 'CMD'
 			];
 		}
 

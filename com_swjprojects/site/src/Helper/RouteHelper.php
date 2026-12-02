@@ -275,14 +275,7 @@ class RouteHelper extends CMSRouteHelper
 	 */
 	public static function getProjectsRoute($id = null): string
 	{
-		$link = 'index.php?option=com_swjprojects&view=projects';
-
-		if (!empty($id))
-		{
-			$link .= '&id=' . $id;
-		}
-
-		return $link;
+		return 'index.php?option=com_swjprojects&view=projects&id=' . ($id ?: 1);
 	}
 
 	/**

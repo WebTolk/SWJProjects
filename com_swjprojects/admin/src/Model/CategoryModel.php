@@ -27,6 +27,8 @@ use Joomla\String\StringHelper;
 use Joomla\Utilities\ArrayHelper;
 use function array_diff;
 use function array_intersect;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+
 use function defined;
 use function file_get_contents;
 use function implode;
@@ -38,6 +40,8 @@ use function str_replace;
 
 class CategoryModel extends AdminModel
 {
+	use CleanSiteCacheTrait;
+
 	/**
 	 * Abstract method for getting the form from the model.
 	 *
@@ -59,11 +63,8 @@ class CategoryModel extends AdminModel
 			return false;
 		}
 
-		// Get item id
-		$id = (int) $this->getState('category.id', $app->getInput()->get('id', 0));
-
 		// Modify the form based on Edit State access controls
-		if ($id != 0 && !$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects.category.' . $id))
+		if (!$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');
@@ -534,6 +535,13 @@ class CategoryModel extends AdminModel
 	 */
 	public function saveorder($idArray = null, $lft_array = null)
 	{
+		if (!$this->getCurrentUser()->authorise('core.edit.state', 'com_swjprojects'))
+		{
+			$this->setError(Text::_('JERROR_ALERTNOAUTHOR'));
+
+			return false;
+		}
+
 		$table = $this->getTable();
 		if (!$table->saveorder($idArray, $lft_array))
 		{

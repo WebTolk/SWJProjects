@@ -27,6 +27,8 @@ use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function array_unique;
 use function defined;
 use function explode;
@@ -141,16 +143,8 @@ class VersionModel extends ItemModel
 		// Set params state
 		$this->setState('params', $mergedParams);
 
-		// Set published && debug state
-		if ($app->getInput()->getInt('debug', 0))
-		{
-			$this->setState('filter.published', [0, 1]);
-			$this->setState('debug', 1);
-		}
-		else
-		{
-			$this->setState('filter.published', 1);
-		}
+		$this->setState('filter.published', 1);
+		$this->setState('debug', $app->getInput()->getInt('debug', 0));
 	}
 
 	/**
@@ -254,6 +248,8 @@ class VersionModel extends ItemModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'c');
+				ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -275,7 +271,7 @@ class VersionModel extends ItemModel
 				$query->select(['d.id as documentation'])
 				      ->leftJoin(
 					      $db->quoteName('#__swjprojects_documentation', 'd') .
-					      ' ON d.project_id = p.id AND d.state = 1'
+					      ' ON d.project_id = p.id AND d.state = 1 AND ' . ViewAccess::condition($db, $query, 'd.access')
 				      );
 
 				$data = $db->setQuery($query)->loadObject();
@@ -520,6 +516,7 @@ class VersionModel extends ItemModel
 				}
 
 				// Filter by published state
+				ViewAccess::restrictCategory($db, $query, 'child');
 				$published = $this->getState('filter.published');
 				if (is_numeric($published))
 				{
@@ -643,6 +640,7 @@ class VersionModel extends ItemModel
 			}
 
 			// Filter by published state
+			ViewAccess::restrictCategory($db, $query, 'c');
 			$published = $this->getState('filter.published');
 			if (is_numeric($published))
 			{

@@ -15,6 +15,8 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+
 use function defined;
 use function implode;
 use function is_numeric;
@@ -110,6 +112,11 @@ class CategoriesModel extends ListModel
 		$query->select(array('t_c.title as title'))
 			->leftJoin($db->quoteName('#__swjprojects_translate_categories', 't_c')
 				. ' ON t_c.id = c.id AND ' . $db->quoteName('t_c.language') . ' = ' . $db->quote($translate));
+
+		if ($this->getState('filter.viewing_access'))
+		{
+			ViewAccess::restrictCategory($db, $query, 'c');
+		}
 
 		// Filter by published state
 		$published = $this->getState('filter.published');

@@ -14,6 +14,7 @@ namespace Joomla\Component\SWJProjects\Site\Helper;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
+use Joomla\Database\QueryInterface;
 use function defined;
 use function implode;
 use function md5;
@@ -77,12 +78,7 @@ class KeysHelper
 				// Check database
 				$db = Factory::getContainer()->get(DatabaseInterface::class);
 
-				// Define null, empty and now dates
-				$nullDate  = $db->quote($db->getNullDate());
-				$emptyDate = $db->quote('');
-				$nowDate   = $db->quote(Factory::getDate()->toSql());
-
-				// Define  projects
+				// Define projects
 				$projects = ['FIND_IN_SET(-1, projects)'];
 				if (!empty($project_id)) $projects[] = 'FIND_IN_SET(' . $project_id . ', projects)';
 
@@ -93,9 +89,8 @@ class KeysHelper
 					->where('(' . implode(' OR ', $projects) . ')')
 					->where($db->quoteName('key') . ' = ' . $db->quote($key))
 					->where('state = 1')
-					->where('(date_start IS NULL OR date_start = ' . $nullDate . ' OR date_start = ' . $emptyDate . ' OR date_start <= ' . $nowDate . ')')
-					->where('(date_end IS NULL OR date_end = ' . $nullDate . ' OR date_end = ' . $emptyDate . ' OR date_end >= ' . $nowDate . ')')
 					->where('(' . $db->quoteName('limit') . ' = 0 OR limit_count > 0)');
+				self::filterActiveDates($query);
 				$result = (int) $db->setQuery($query)->loadResult();
 			}
 
@@ -129,10 +124,7 @@ class KeysHelper
 
 		if (!isset(self::$userProjectKeys[$cacheKey]))
 		{
-			$db        = Factory::getContainer()->get(DatabaseInterface::class);
-			$nullDate  = $db->quote($db->getNullDate());
-			$emptyDate = $db->quote('');
-			$nowDate   = $db->quote(Factory::getDate()->toSql());
+			$db = Factory::getContainer()->get(DatabaseInterface::class);
 
 			$query = $db->getQuery(true)
 				->select($db->quoteName('key'))
@@ -144,18 +136,26 @@ class KeysHelper
 				->where($db->quoteName('user') . ' = ' . $userId)
 				->where($db->quoteName('state') . ' = 1')
 				->where('CHAR_LENGTH(' . $db->quoteName('key') . ') >= 8')
-				->where('(date_start IS NULL OR date_start = ' . $nullDate . ' OR date_start = ' . $emptyDate . ' OR date_start <= ' . $nowDate . ')')
-				->where('(date_end IS NULL OR date_end = ' . $nullDate . ' OR date_end = ' . $emptyDate . ' OR date_end >= ' . $nowDate . ')')
 				->where('(' . $db->quoteName('limit') . ' = 0 OR limit_count > 0)')
 				->order('CASE WHEN FIND_IN_SET(' . $projectId . ', ' . $db->quoteName('projects') . ') THEN 0 ELSE 1 END ASC')
 				->order($db->quoteName('limit') . ' ASC')
 				->order($db->quoteName('id') . ' ASC');
 
+			self::filterActiveDates($query);
 			$key = (string) $db->setQuery($query, 0, 1)->loadResult();
 
 			self::$userProjectKeys[$cacheKey] = $key !== '' ? $key : null;
 		}
 
 		return self::$userProjectKeys[$cacheKey];
+	}
+
+	private static function filterActiveDates(QueryInterface $query): void
+	{
+		$now = Factory::getDate()->toSql();
+		$query->where('(date_start IS NULL OR date_start <= :keyStartNow)')
+			->where('(date_end IS NULL OR date_end >= :keyEndNow)')
+			->bind(':keyStartNow', $now)
+			->bind(':keyEndNow', $now);
 	}
 }

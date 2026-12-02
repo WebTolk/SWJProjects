@@ -25,6 +25,8 @@ use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Registry\Registry;
 use function array_search;
+use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+
 use function defined;
 use function file_get_contents;
 use function implode;
@@ -36,6 +38,8 @@ use function str_replace;
 
 class VersionModel extends AdminModel
 {
+	use CleanSiteCacheTrait;
+
 	/**
 	 * Project object.
 	 *
@@ -155,11 +159,8 @@ class VersionModel extends AdminModel
 			return false;
 		}
 
-		// Get item id
-		$id = (int) $this->getState('version.id', $app->getInput()->get('id', 0));
-
 		// Modify the form based on Edit State access controls
-		if ($id != 0 && !$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects.version.' . $id))
+		if (!$app->getIdentity()->authorise('core.edit.state', 'com_swjprojects'))
 		{
 			$form->setFieldAttribute('state', 'disabled', 'true');
 			$form->setFieldAttribute('state', 'filter', 'unset');

@@ -33,4 +33,18 @@ class KeysTable extends Table
 		// Set the alias since the column is called state
 		$this->setColumnAlias('published', 'state');
 	}
+
+	public function store($updateNulls = true)
+	{
+		// An empty Joomla calendar or a legacy null date means an open bound.
+		foreach (['date_start', 'date_end'] as $column)
+		{
+			if (in_array($this->$column, ['', '0000-00-00 00:00:00', '1000-01-01 00:00:00'], true))
+			{
+				$this->$column = null;
+			}
+		}
+
+		return parent::store($updateNulls);
+	}
 }
