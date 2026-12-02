@@ -167,7 +167,7 @@ class JUpdateModel extends BaseDatabaseModel
             $pk = $this->getProjectID();
         }
 
-        $hash = md5(serialize(['jupdate', $pk, $this->getState('download.key'), ViewAccess::levels(), $this->translates['current']]));
+        $hash = md5(serialize(['jupdate-security', $pk, $this->getState('download.key'), ViewAccess::levels(), $this->translates['current']]));
         if (!isset($this->_data[$hash]))
         {
             $cache = $this->getCache(['cacheTimeout' => $this->cacheTimeout]);
@@ -391,9 +391,15 @@ class JUpdateModel extends BaseDatabaseModel
 
                 $items      = $db->loadObjectList();
                 $files_root = $this->filesPath['versions'];
+                $securityLevels = $this->getSecurityLevels(array_column($items, 'id'));
 
                 foreach ($items as $item)
                 {
+                    if (isset($securityLevels[$item->id]))
+                    {
+                        $item->security = $securityLevels[$item->id];
+                    }
+
                     // Set default translates data
                     if ($this->translates['current'] != $this->translates['default'])
                     {
@@ -511,6 +517,42 @@ class JUpdateModel extends BaseDatabaseModel
         }
 
         return $this->_extensionData[$hash];
+    }
+
+    /** Highest security severity for each visible version, across its changelog translations. */
+    private function getSecurityLevels(array $versionIds): array
+    {
+        if (!$versionIds)
+        {
+            return [];
+        }
+
+        $db = $this->getDatabase();
+        $query = $db->getQuery(true)
+            ->select($db->quoteName(['id', 'changelog']))
+            ->from($db->quoteName('#__swjprojects_translate_versions'))
+            ->whereIn($db->quoteName('id'), $versionIds);
+        $levels = [];
+
+        foreach ($db->setQuery($query)->loadObjectList() as $translation)
+        {
+            $changes = json_decode($translation->changelog ?? '', true);
+            foreach ((array) $changes as $change)
+            {
+                if (($change['type'] ?? null) !== 'security')
+                {
+                    continue;
+                }
+
+                // Rows saved before the severity selector existed use the lowest security level.
+                $severity = filter_var($change['severity'] ?? null, FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => 0, 'max_range' => 4, 'default' => 1],
+                ]);
+                $levels[$translation->id] = max($levels[$translation->id] ?? 0, $severity);
+            }
+        }
+
+        return $levels;
     }
 
     /**

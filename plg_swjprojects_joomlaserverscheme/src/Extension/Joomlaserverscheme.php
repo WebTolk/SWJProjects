@@ -142,6 +142,9 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
 			}
 			$update->addChild('client', $item->client);
 			$update->addChild('version', $item->version);
+			if (isset($item->security)) {
+				$update->addChild('security', (string) $item->security);
+			}
 			$this->appendLibraryMaintainerData($update, $item);
 
 			$infourl = $update->addChild('infourl', $site_root . $item->link);

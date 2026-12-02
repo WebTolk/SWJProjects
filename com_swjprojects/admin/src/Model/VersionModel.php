@@ -38,7 +38,19 @@ use function str_replace;
 
 class VersionModel extends AdminModel
 {
-	use CleanSiteCacheTrait;
+	use CleanSiteCacheTrait {
+		cleanCache as private cleanVersionCache;
+	}
+
+	private bool $deferCacheCleaning = false;
+
+	protected function cleanCache($group = null)
+	{
+		if (!$this->deferCacheCleaning)
+		{
+			$this->cleanVersionCache($group);
+		}
+	}
 
 	/**
 	 * Project object.
@@ -411,12 +423,23 @@ class VersionModel extends AdminModel
 			$data['params'] = $registry->toString('json', array('bitmask' => JSON_UNESCAPED_UNICODE));
 		}
 
-		if (parent::save($data))
+		// Publish the version and its translated changelog rows together.
+		$db = $this->getDatabase();
+		$db->transactionStart(true);
+		$committed = false;
+		$deferred = $this->deferCacheCleaning;
+		$this->deferCacheCleaning = true;
+
+		try
 		{
-			$id = $this->getState($this->getName() . '.id');
+			if (!parent::save($data))
+			{
+				return false;
+			}
+
+			$id = (int) $this->getState($this->getName() . '.id');
 
 			// Save translates
-			$db    = $this->getDatabase();
 			$query = $db->getQuery(true)
 				->delete($db->quoteName('#__swjprojects_translate_versions'))
 				->where('id = ' . $id);
@@ -449,6 +472,9 @@ class VersionModel extends AdminModel
 				$db->insertObject('#__swjprojects_translate_versions', $translate);
 			}
 
+			$db->transactionCommit(true);
+			$committed = true;
+
 			// Check file folder
 			$path = ComponentHelper::getParams('com_swjprojects')->get('files_folder') . '/versions/' . $id;
 			if (!is_dir($path))
@@ -476,8 +502,19 @@ class VersionModel extends AdminModel
 
 			return $id;
 		}
+		finally
+		{
+			$this->deferCacheCleaning = $deferred;
 
-		return false;
+			if ($committed)
+			{
+				$this->cleanCache();
+			}
+			else
+			{
+				$db->transactionRollback(true);
+			}
+		}
 	}
 
 	/**
