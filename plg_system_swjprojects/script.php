@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.7.1
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright  Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -21,55 +22,55 @@ use Joomla\DI\ServiceProviderInterface;
 \defined('_JEXEC') or die;
 
 return new class () implements ServiceProviderInterface {
-	public function register(Container $container)
-	{
-		$container->set(InstallerScriptInterface::class, new class () implements InstallerScriptInterface {
-			protected DatabaseDriver $db;
+    public function register(Container $container)
+    {
+        $container->set(InstallerScriptInterface::class, new class () implements InstallerScriptInterface {
+            protected DatabaseDriver $db;
 
-			public function __construct()
-			{
-				$this->db  = Factory::getContainer()->get('DatabaseDriver');
-			}
+            public function __construct()
+            {
+                $this->db  = Factory::getContainer()->get('DatabaseDriver');
+            }
 
-			public function install(InstallerAdapter $adapter): bool
-			{
-				$this->enablePlugin($adapter);
+            public function install(InstallerAdapter $adapter): bool
+            {
+                $this->enablePlugin($adapter);
 
-				return true;
-			}
+                return true;
+            }
 
-			public function update(InstallerAdapter $adapter): bool
-			{
-				$this->enablePlugin($adapter);
+            public function update(InstallerAdapter $adapter): bool
+            {
+                $this->enablePlugin($adapter);
 
-				return true;
-			}
+                return true;
+            }
 
-			public function uninstall(InstallerAdapter $adapter): bool
-			{
-				return true;
-			}
+            public function uninstall(InstallerAdapter $adapter): bool
+            {
+                return true;
+            }
 
-			public function preflight(string $type, InstallerAdapter $adapter): bool
-			{
-				return true;
-			}
+            public function preflight(string $type, InstallerAdapter $adapter): bool
+            {
+                return true;
+            }
 
-			public function postflight(string $type, InstallerAdapter $adapter): bool
-			{
-				return true;
-			}
+            public function postflight(string $type, InstallerAdapter $adapter): bool
+            {
+                return true;
+            }
 
-			protected function enablePlugin(InstallerAdapter $adapter): void
-			{
-				$plugin          = new stdClass();
-				$plugin->type    = 'plugin';
-				$plugin->element = $adapter->getElement();
-				$plugin->folder  = (string) $adapter->getParent()->manifest->attributes()['group'];
-				$plugin->enabled = 1;
+            protected function enablePlugin(InstallerAdapter $adapter): void
+            {
+                $plugin          = new stdClass();
+                $plugin->type    = 'plugin';
+                $plugin->element = $adapter->getElement();
+                $plugin->folder  = (string) $adapter->getParent()->manifest->attributes()['group'];
+                $plugin->enabled = 1;
 
-				$this->db->updateObject('#__extensions', $plugin, ['type', 'element', 'folder']);
-			}
-		});
-	}
+                $this->db->updateObject('#__extensions', $plugin, ['type', 'element', 'folder']);
+            }
+        });
+    }
 };

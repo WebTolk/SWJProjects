@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="SWJProjects-Joomla">
+    <description>Joomla CMS 5.4 and 6.1 for SW JProjects.</description>
+    <rule ref="PSR12"/>
+    <!-- Match the CMS line limit. Its site-specific file exceptions do not apply here. -->
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="560"/>
+            <property name="absoluteLineLimit" value="560"/>
+        </properties>
+    </rule>
+</ruleset>

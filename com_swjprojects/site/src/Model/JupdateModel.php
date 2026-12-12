@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -23,11 +24,10 @@ use Joomla\Component\SWJProjects\Administrator\Helper\ServerschemeHelper;
 use Joomla\Component\SWJProjects\Administrator\Traits\CacheAwareTrait;
 use Joomla\Component\SWJProjects\Site\Helper\MaintainerHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
+use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Filesystem\Folder;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
-
-use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 
 use function defined;
 use function implode;
@@ -42,6 +42,7 @@ defined('_JEXEC') or die;
 class JUpdateModel extends BaseDatabaseModel
 {
     use CacheAwareTrait;
+
     /**
      * Update server data.
      *
@@ -158,28 +159,25 @@ class JUpdateModel extends BaseDatabaseModel
      *
      * @since  1.0.0
      */
-    public function getData(?int $pk = null):array
+    public function getData(?int $pk = null): array
     {
         $pk = (!empty($pk)) ? $pk : (int)$this->getState('project.id');
 
-        if (empty($pk))
-        {
+        if (empty($pk)) {
             $pk = $this->getProjectID();
         }
 
+        if ($this->getState('debug')) {
+            return ($pk > 0) ? $this->getProjectData($pk) : $this->getCollectionData();
+        }
+
         $hash = md5(serialize(['jupdate-security', $pk, $this->getState('download.key'), ViewAccess::levels(), $this->translates['current']]));
-        if (!isset($this->_data[$hash]))
-        {
+        if (!isset($this->_data[$hash])) {
             $cache = $this->getCache(['cacheTimeout' => $this->cacheTimeout]);
 
-            if (!$data = $cache->get($hash))
-            {
+            if (!$data = $cache->get($hash)) {
                 $data = ($pk > 0) ? $this->getProjectData($pk) : $this->getCollectionData();
-                // Save cache
-                if (!$this->state->get('debug'))
-                {
-                    $cache->store($data, $hash);
-                }
+                $cache->store($data, $hash);
             }
             $this->_data[$hash] = $data;
         }
@@ -202,20 +200,16 @@ class JUpdateModel extends BaseDatabaseModel
     {
         $pk = (!empty($pk)) ? $pk : $this->getState('project.element');
 
-        if (!empty($this->getState('project.id')))
-        {
+        if (!empty($this->getState('project.id'))) {
             return $this->getState('project.id');
         }
 
-        if (empty($pk))
-        {
+        if (empty($pk)) {
             return -1;
         }
 
-        if (!isset($this->_projectID[$pk]))
-        {
-            try
-            {
+        if (!isset($this->_projectID[$pk])) {
+            try {
                 $db    = $this->getDatabase();
                 $query = $db->getQuery(true)
                             ->select('p.id')
@@ -227,30 +221,25 @@ class JUpdateModel extends BaseDatabaseModel
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
-                if (is_numeric($published))
-                {
-                    $query->where($db->quoteName('p.state'). ' = ' . $db->quote((int)$published))
-                          ->where($db->quoteName('c.state'). ' = ' . $db->quote((int)$published));
-                } elseif (is_array($published))
-                {
+                if (is_numeric($published)) {
+                    $query->where($db->quoteName('p.state') . ' = ' . $db->quote((int)$published))
+                          ->where($db->quoteName('c.state') . ' = ' . $db->quote((int)$published));
+                } elseif (is_array($published)) {
                     $published = ArrayHelper::toInteger($published);
                     $published = implode(',', $published);
 
-                    $query->where($db->quoteName('p.state').' IN (' . $published . ')')
-                          ->where($db->quoteName('c.state').' IN (' . $published . ')');
+                    $query->where($db->quoteName('p.state') . ' IN (' . $published . ')')
+                          ->where($db->quoteName('c.state') . ' IN (' . $published . ')');
                 }
 
                 $data = $db->setQuery($query)->loadResult();
 
-                if (empty($data))
-                {
+                if (empty($data)) {
                     throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
                 }
 
                 $this->_projectID[$pk] = $data;
-            }
-            catch (Exception $e)
-            {
+            } catch (Exception $e) {
                 throw new Exception(Text::_($e->getMessage()), $e->getCode());
             }
         }
@@ -269,40 +258,36 @@ class JUpdateModel extends BaseDatabaseModel
      *
      * @since  1.0.0
      */
-    public function getProjectData(?int $pk = null):array
+    public function getProjectData(?int $pk = null): array
     {
         $pk = (!empty($pk)) ? $pk : (int)$this->getState('project.id');
 
-        if (empty($pk))
-        {
+        if (empty($pk)) {
             $pk = $this->getProjectID();
         }
 
-        if (!$this->checkUpdateServer($pk))
-        {
+        if (!$this->checkUpdateServer($pk)) {
             throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
         }
 
         $hash = ($download_key = $this->getState('download.key')) ? md5($download_key . '_' . $pk) : md5($pk);
-        if (!isset($this->_extensionData[$hash]))
-        {
-            try
-            {
+        if (!isset($this->_extensionData[$hash])) {
+            try {
                 $db    = $this->getDatabase();
                 $query = $db->getQuery(true)
                             ->select(['v.*'])
                             ->from($db->quoteName('#__swjprojects_versions', 'v'))
-                            ->where($db->quoteName('v.project_id').' = ' . $db->quote((int)$pk));
+                            ->where($db->quoteName('v.project_id') . ' = ' . $db->quote((int)$pk));
 
                 // Join over the projects
                 $query->select([
-                    $db->quoteName('p.id','project_id'),
-                    $db->quoteName('p.catid','catid'),
-                    $db->quoteName('p.alias','project_alias'),
-                    $db->quoteName('p.element','project_element'),
-                    $db->quoteName('p.joomla','project_joomla'),
+                    $db->quoteName('p.id', 'project_id'),
+                    $db->quoteName('p.catid', 'catid'),
+                    $db->quoteName('p.alias', 'project_alias'),
+                    $db->quoteName('p.element', 'project_element'),
+                    $db->quoteName('p.joomla', 'project_joomla'),
                 ])
-                      ->leftJoin($db->quoteName('#__swjprojects_projects', 'p'),$db->quoteName('p.id').' = '.$db->quoteName('v.project_id'));
+                      ->leftJoin($db->quoteName('#__swjprojects_projects', 'p'), $db->quoteName('p.id') . ' = ' . $db->quoteName('v.project_id'));
 
                 // Join over the categories
                 $query->select(['c.id as category_id', 'c.alias as category_alias'])
@@ -318,8 +303,7 @@ class JUpdateModel extends BaseDatabaseModel
 
                 // Join over default translates
                 $default = $this->translates['default'];
-                if ($current != $default)
-                {
+                if ($current != $default) {
                     $query->select(
                         ['td_p.title as default_project_title', 'td_p.introtext as default_project_introtext']
                     )
@@ -349,8 +333,7 @@ class JUpdateModel extends BaseDatabaseModel
                           . ' ON t_m.id = m.id AND ' . $db->quoteName('t_m.language') . ' = ' . $db->quote($current)
                       );
 
-                if ($current != $default)
-                {
+                if ($current != $default) {
                     $query->select(['td_m.title as default_maintainer_title'])
                           ->leftJoin(
                               $db->quoteName('#__swjprojects_translate_maintainers', 'td_m')
@@ -364,13 +347,11 @@ class JUpdateModel extends BaseDatabaseModel
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
                 $published = $this->getState('filter.published');
-                if (is_numeric($published))
-                {
+                if (is_numeric($published)) {
                     $query->where('v.state = ' . (int)$published)
                           ->where('p.state = ' . (int)$published)
                           ->where('c.state = ' . (int)$published);
-                } elseif (is_array($published))
-                {
+                } elseif (is_array($published)) {
                     $published = ArrayHelper::toInteger($published);
                     $published = implode(',', $published);
 
@@ -389,20 +370,17 @@ class JUpdateModel extends BaseDatabaseModel
 
                 $db->setQuery($query);
 
-                $items      = $db->loadObjectList();
-                $files_root = $this->filesPath['versions'];
+                $items          = $db->loadObjectList();
+                $files_root     = $this->filesPath['versions'];
                 $securityLevels = $this->getSecurityLevels(array_column($items, 'id'));
 
-                foreach ($items as $item)
-                {
-                    if (isset($securityLevels[$item->id]))
-                    {
+                foreach ($items as $item) {
+                    if (isset($securityLevels[$item->id])) {
                         $item->security = $securityLevels[$item->id];
                     }
 
                     // Set default translates data
-                    if ($this->translates['current'] != $this->translates['default'])
-                    {
+                    if ($this->translates['current'] != $this->translates['default']) {
                         $item->project_title = (empty($item->project_title)) ? $item->default_project_title
                             : $item->project_title;
 
@@ -426,20 +404,17 @@ class JUpdateModel extends BaseDatabaseModel
 
                     // Set version & name
                     $item->version = $item->major . '.' . $item->minor . '.' . $item->patch;
-                    if (property_exists($item, 'hotfix') && !empty($item->hotfix))
-                    {
+                    if (property_exists($item, 'hotfix') && !empty($item->hotfix)) {
                         $item->version .= '.' . $item->hotfix;
                     }
                     $item->name = $item->project_title . ' ' . $item->version;
-                    if ($item->tag !== 'stable')
-                    {
+                    if ($item->tag !== 'stable') {
                         $item->version .= '-' . $item->tag;
-                        $item->name    .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag);
+                        $item->name .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag);
 
-                        if ($item->tag !== 'dev' && !empty($item->stage))
-                        {
+                        if ($item->tag !== 'dev' && !empty($item->stage)) {
                             $item->version .= $item->stage;
-                            $item->name    .= ' ' . $item->stage;
+                            $item->name .= ' ' . $item->stage;
                         }
                     }
 
@@ -467,41 +442,37 @@ class JUpdateModel extends BaseDatabaseModel
 
                     // Set element
                     $item->element = $item->project_joomla->get('element', $item->project_element);
-                    if ($item->type == 'plugin')
-                    {
+                    if ($item->type == 'plugin') {
                         $item->element = str_replace([$item->folder . '_', 'plg_'], '', $item->element);
                     }
-                    if ($item->type == 'template')
-                    {
+                    if ($item->type == 'template') {
                         $item->element = str_replace(['tmpl_', 'tpl_', 'tmp_'], '', $item->element);
                     }
 
                     // Set client
                     $client = (int)$item->project_joomla->get('client_id', 0);
-                    if ($client === 0)
-                    {
+                    if ($client === 0) {
                         $item->client = 'site';
-                    } elseif ($client === 1)
-                    {
+                    } elseif ($client === 1) {
                         $item->client = 'administrator';
                     }
                     // Set files format
                     $item->files = Folder::files(
                         path:$files_root . DIRECTORY_SEPARATOR . $item->id,
                         filter:'download',
-                        recurse: false);
+                        recurse: false
+                    );
                     // Set file
                     $item->file = (!empty($item->files)) ? $item->files[0] : false;
-
                 }
 
                 $scheme_config = [
-                    'filesPath'               => $this->filesPath,
-                    'translates'              => $this->translates,
-                    'cacheTimeout'            => $this->cacheTimeout,
+                    'filesPath'    => $this->filesPath,
+                    'translates'   => $this->translates,
+                    'cacheTimeout' => $this->cacheTimeout,
                 ];
 
-                $scheme = ServerschemeHelper::getServerScheme(ServerschemeHelper::getServerSchemaNameForProject($pk), $scheme_config);
+                $scheme       = ServerschemeHelper::getServerScheme(ServerschemeHelper::getServerSchemaNameForProject($pk), $scheme_config);
                 $updates_data = [
                     'data'     => $scheme->setScheme('updates')->renderOutput($items),
                     'mimetype' => $scheme->getMimeType(),
@@ -509,9 +480,7 @@ class JUpdateModel extends BaseDatabaseModel
                 ];
 
                 $this->_extensionData[$hash] = $updates_data;
-            }
-            catch (Exception $e)
-            {
+            } catch (Exception $e) {
                 throw new Exception(Text::_($e->getMessage()), $e->getCode());
             }
         }
@@ -522,25 +491,21 @@ class JUpdateModel extends BaseDatabaseModel
     /** Highest security severity for each visible version, across its changelog translations. */
     private function getSecurityLevels(array $versionIds): array
     {
-        if (!$versionIds)
-        {
+        if (!$versionIds) {
             return [];
         }
 
-        $db = $this->getDatabase();
+        $db    = $this->getDatabase();
         $query = $db->getQuery(true)
             ->select($db->quoteName(['id', 'changelog']))
             ->from($db->quoteName('#__swjprojects_translate_versions'))
             ->whereIn($db->quoteName('id'), $versionIds);
         $levels = [];
 
-        foreach ($db->setQuery($query)->loadObjectList() as $translation)
-        {
+        foreach ($db->setQuery($query)->loadObjectList() as $translation) {
             $changes = json_decode($translation->changelog ?? '', true);
-            foreach ((array) $changes as $change)
-            {
-                if (($change['type'] ?? null) !== 'security')
-                {
+            foreach ((array) $changes as $change) {
+                if (($change['type'] ?? null) !== 'security') {
                     continue;
                 }
 
@@ -566,61 +531,52 @@ class JUpdateModel extends BaseDatabaseModel
      *
      * @since  1.0.0
      */
-    public function checkUpdateServer(?int $pk = null):bool
+    public function checkUpdateServer(?int $pk = null): bool
     {
         $pk = (!empty($pk)) ? $pk : (int)$this->getState('project.id');
 
-        if (empty($pk))
-        {
+        if (empty($pk)) {
             $pk = $this->getProjectID();
         }
 
-        if (empty($pk) || $pk < 0)
-        {
+        if (empty($pk) || $pk < 0) {
             throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
         }
 
-        if (!isset($this->_updateServer[$pk]))
-        {
-            try
-            {
+        if (!isset($this->_updateServer[$pk])) {
+            try {
                 $db    = $this->getDatabase();
                 $query = $db->getQuery(true)
                             ->select('p.id')
                             ->from($db->quoteName('#__swjprojects_projects', 'p'))
-                            ->leftJoin($db->quoteName('#__swjprojects_categories', 'c'),$db->quoteName('c.id').' = '.$db->quoteName('p.catid'))
-                            ->where($db->quoteName('p.id').' = ' . $db->quote((int) $pk))
+                            ->leftJoin($db->quoteName('#__swjprojects_categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('p.catid'))
+                            ->where($db->quoteName('p.id') . ' = ' . $db->quote((int) $pk))
                             ->where($db->quoteName('p.update_server') . ' = ' . $db->quote(1));
-//                            ->where($db->quoteName('p.joomla') . ' LIKE' . $db->quote('%"update_server":"1"%'));
+                //                            ->where($db->quoteName('p.joomla') . ' LIKE' . $db->quote('%"update_server":"1"%'));
 
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
-                if (is_numeric($published))
-                {
-                    $query->where($db->quoteName('p.state').' = ' . (int)$published)
-                          ->where($db->quoteName('c.state').' = ' . (int)$published);
-                } elseif (is_array($published))
-                {
+                if (is_numeric($published)) {
+                    $query->where($db->quoteName('p.state') . ' = ' . (int)$published)
+                          ->where($db->quoteName('c.state') . ' = ' . (int)$published);
+                } elseif (is_array($published)) {
                     $published = ArrayHelper::toInteger($published);
                     $published = implode(',', $published);
 
-                    $query->where($db->quoteName('p.state').' IN (' . $published . ')')
-                          ->where($db->quoteName('c.state').' IN (' . $published . ')');
+                    $query->where($db->quoteName('p.state') . ' IN (' . $published . ')')
+                          ->where($db->quoteName('c.state') . ' IN (' . $published . ')');
                 }
 
                 $data = $db->setQuery($query)->loadResult();
 
-                if (empty($data))
-                {
+                if (empty($data)) {
                     throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
                 }
 
                 $this->_updateServer[$pk] = true;
-            }
-            catch (Exception $e)
-            {
+            } catch (Exception $e) {
                 if ($e->getCode() == 404) {
                     throw new ResourceNotFound(Text::_($e->getMessage()), $e->getCode());
                 } else {
@@ -644,17 +600,15 @@ class JUpdateModel extends BaseDatabaseModel
     public function getCollectionData()
     {
         $hash = ($download_key = $this->getState('download.key')) ? md5($download_key) : md5('0');
-        if (!isset($this->_collectionData[$hash]))
-        {
-            try
-            {
+        if (!isset($this->_collectionData[$hash])) {
+            try {
                 $db    = $this->getDatabase();
                 $query = $db->createQuery()
                             ->select('p.*')
                             ->from($db->quoteName('#__swjprojects_projects', 'p'))
                             ->leftJoin($db->quoteName('#__swjprojects_categories', 'c') . ' ON c.id = p.catid')
                             ->where($db->quoteName('p.update_server') . ' = ' . $db->quote(1));
-//                            ->where($db->quoteName('p.joomla') . ' LIKE' . $db->quote('%"update_server":"1"%'));
+                //                            ->where($db->quoteName('p.joomla') . ' LIKE' . $db->quote('%"update_server":"1"%'));
 
                 // Join over current translates
                 $current = $this->translates['current'];
@@ -666,8 +620,7 @@ class JUpdateModel extends BaseDatabaseModel
 
                 // Join over default translates
                 $default = $this->translates['default'];
-                if ($current != $default)
-                {
+                if ($current != $default) {
                     $query->select(['td_p.title as default_title'])
                           ->leftJoin(
                               $db->quoteName('#__swjprojects_translate_projects', 'td_p')
@@ -695,8 +648,7 @@ class JUpdateModel extends BaseDatabaseModel
                           . ' ON t_m.id = m.id AND ' . $db->quoteName('t_m.language') . ' = ' . $db->quote($current)
                       );
 
-                if ($current != $default)
-                {
+                if ($current != $default) {
                     $query->select(['td_m.title as default_maintainer_title'])
                           ->leftJoin(
                               $db->quoteName('#__swjprojects_translate_maintainers', 'td_m')
@@ -712,8 +664,8 @@ class JUpdateModel extends BaseDatabaseModel
                                    ['CASE WHEN lv.hotfix != 0 THEN CONCAT(lv.major, ".", lv.minor, ".", lv.patch,".", lv.hotfix) ELSE CONCAT(lv.major, ".", lv.minor, ".", lv.patch) END']
                                )
                                ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-                               ->where($db->quoteName('lv.project_id').' = '.$db->quoteName('p.id'))
-                               ->where($db->quoteName('lv.state').' = '.$db->quote(1))
+                               ->where($db->quoteName('lv.project_id') . ' = ' . $db->quoteName('p.id'))
+                               ->where($db->quoteName('lv.state') . ' = ' . $db->quote(1))
                                ->order($db->escape('lv.major') . ' ' . $db->escape('desc'))
                                ->order($db->escape('lv.minor') . ' ' . $db->escape('desc'))
                                ->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
@@ -726,12 +678,10 @@ class JUpdateModel extends BaseDatabaseModel
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
                 $published = $this->getState('filter.published');
-                if (is_numeric($published))
-                {
+                if (is_numeric($published)) {
                     $query->where('p.state = ' . (int)$published)
                           ->where('c.state = ' . (int)$published);
-                } elseif (is_array($published))
-                {
+                } elseif (is_array($published)) {
                     $published = ArrayHelper::toInteger($published);
                     $published = implode(',', $published);
 
@@ -743,12 +693,10 @@ class JUpdateModel extends BaseDatabaseModel
                 $query->order($db->escape('p.ordering') . ' ' . $db->escape('asc'));
 
                 $items = $db->setQuery($query)->loadObjectList() ?? [];
-                if(!empty($items)) {
-                    foreach ($items as &$item)
-                    {
+                if (!empty($items)) {
+                    foreach ($items as &$item) {
                         // Set default translates data
-                        if ($this->translates['current'] != $this->translates['default'])
-                        {
+                        if ($this->translates['current'] != $this->translates['default']) {
                             $item->title = (empty($item->title)) ? $item->default_title : $item->title;
                         }
 
@@ -759,19 +707,16 @@ class JUpdateModel extends BaseDatabaseModel
                         $item->type = $item->joomla->get('type', 'file');
 
                         // Set folder only for plugins
-                        if ($item->type == 'plugin')
-                        {
+                        if ($item->type == 'plugin') {
                             $item->folder = $item->joomla->get('folder', '');
                         }
 
                         // Set element
                         $item->element = $item->joomla->get('element', $item->element);
-                        if ($item->type == 'plugin')
-                        {
+                        if ($item->type == 'plugin') {
                             $item->element = str_replace([$item->folder . '_', 'plg_'], '', $item->element);
                         }
-                        if ($item->type == 'template')
-                        {
+                        if ($item->type == 'template') {
                             $item->element = str_replace(['tmpl_', 'tpl_', 'tmp_'], '', $item->element);
                         }
 
@@ -787,11 +732,9 @@ class JUpdateModel extends BaseDatabaseModel
 
                         // Set client
                         $client = (int)$item->joomla->get('client_id', 0);
-                        if ($client === 0)
-                        {
+                        if ($client === 0) {
                             $item->client = 'site';
-                        } elseif ($client === 1)
-                        {
+                        } elseif ($client === 1) {
                             $item->client = 'administrator';
                         }
 
@@ -801,9 +744,9 @@ class JUpdateModel extends BaseDatabaseModel
                 }
 
                 $scheme_config = [
-                    'filesPath'               => $this->filesPath,
-                    'translates'              => $this->translates,
-                    'cacheTimeout'            => $this->cacheTimeout,
+                    'filesPath'    => $this->filesPath,
+                    'translates'   => $this->translates,
+                    'cacheTimeout' => $this->cacheTimeout,
                 ];
                 $params = ComponentHelper::getParams('com_swjprojects');
                 $scheme = ServerschemeHelper::getServerScheme($params->get('server_scheme', 'joomla'), $scheme_config);
@@ -815,10 +758,8 @@ class JUpdateModel extends BaseDatabaseModel
                 ];
 
                 $this->_collectionData[$hash] = $updates_data;
-            }
-            catch (Exception $e)
-            {
-                throw new Exception(Text::_($e->getMessage()).' '.$e->getFile().' : in line '.$e->getLine(), $e->getCode());
+            } catch (Exception $e) {
+                throw new Exception(Text::_($e->getMessage()) . ' ' . $e->getFile() . ' : in line ' . $e->getLine(), $e->getCode());
             }
         }
 
@@ -845,8 +786,7 @@ class JUpdateModel extends BaseDatabaseModel
         $params     = $app->getParams();
         $menuParams = new Registry();
         $menu       = $app->getMenu()->getActive();
-        if ($menu)
-        {
+        if ($menu) {
             $menuParams->loadString($menu->getParams());
         }
         $mergedParams = clone $menuParams;
@@ -855,7 +795,6 @@ class JUpdateModel extends BaseDatabaseModel
         // Set params state
         $this->setState('params', $mergedParams);
 
-        $this->setState('filter.published', 1);
-        $this->setState('debug', $app->getInput()->getInt('debug', 0));
+        ViewAccess::applyPublicationState($this);
     }
 }

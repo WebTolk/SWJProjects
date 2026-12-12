@@ -2,6 +2,7 @@
 
 /**
  * @package       SW JProjects
+ * @version 2.8.0
  * @subpackage      Schemaorg.article
  *
  * @copyright   (C) 2024 Open Source Matters, Inc. <https://www.joomla.org>
@@ -10,6 +11,7 @@
 
 namespace Joomla\Plugin\Schemaorg\Softwareapplicationswjprojects\Extension;
 
+use Joomla\CMS\Document\ErrorDocument;
 use Joomla\CMS\Event\Plugin\System\Schemaorg\BeforeCompileHeadEvent;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
@@ -93,6 +95,11 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
      */
     public function onSchemaBeforeCompileHead(BeforeCompileHeadEvent $event): void
     {
+        // The error page retains the original context. Do not fetch the unavailable item again.
+        if ($this->getApplication()->getDocument() instanceof ErrorDocument) {
+            return;
+        }
+
         $schema  = $event->getSchema();
         $context = $event->getContext();
         $context = explode('.', $context);
@@ -160,7 +167,7 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                 '@type' => 'WebPage',
                 'url'   => $current_url,
             ],
-            'itemListElement'  => [],
+            'itemListElement' => [],
         ];
 
         if (!empty($projects)) {
@@ -172,9 +179,9 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
         $graph[] = $projects_microdata;
 
         $about_data = [
-            '@id'       => Uri::root().'#/schema/ItemList/base'
+            '@id' => Uri::root() . '#/schema/ItemList/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
 
         $schema->set('@graph', $graph);
     }
@@ -221,7 +228,7 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                     'userInteractionCount' => (int)$project->hits ?? 0,
                 ],
             ],
-            'mainEntityOfPage'     => [
+            'mainEntityOfPage' => [
                 '@type' => 'WebPage',
                 'url'   => $current_url,
             ],
@@ -272,9 +279,9 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
         $graph[] = $this->buildProjectMicrodata($project);
 
         $about_data = [
-            '@id'       => Uri::root().'#/schema/SoftwareApplication/base'
+            '@id' => Uri::root() . '#/schema/SoftwareApplication/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
 
         $schema->set('@graph', $graph);
     }
@@ -315,19 +322,19 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                 '@type' => 'WebPage',
                 'url'   => $current_url,
             ],
-            'itemListElement'  => [],
+            'itemListElement' => [],
         ];
 
         foreach ($versions as $version) {
             $versions_microdata['itemListElement'][] = $this->buildVersionMicrodata($version);
         }
 
-        $graph   = $schema->get('@graph');
-        $graph[] = $versions_microdata;
+        $graph      = $schema->get('@graph');
+        $graph[]    = $versions_microdata;
         $about_data = [
-            '@id'       => Uri::root().'#/schema/ItemList/base'
+            '@id' => Uri::root() . '#/schema/ItemList/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
         $schema->set('@graph', $graph);
     }
 
@@ -350,18 +357,18 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
         }
         $current_url       = (new Uri(Uri::root()))->setPath($version->link)->toString();
         $version_microdata = [
-            '@type'                => 'SoftwareApplication',
-            'name'                 => $version->title,
-            'url'                  => $current_url,
-            'description'          => (!empty($version->project_introtext) ? OutputFilter::cleanText(
+            '@type'       => 'SoftwareApplication',
+            'name'        => $version->title,
+            'url'         => $current_url,
+            'description' => (!empty($version->project_introtext) ? OutputFilter::cleanText(
                 $version->project_introtext
             ) : ''),
-            'applicationCategory'  => $version->category_title,
-            'softwareVersion'      => (!empty($version->version) ? $version->version->version : ''),
-            'downloadUrl'          => (new Uri(Uri::root()))->setPath($version->download)->toString(),
-            'datePublished'        => $version->date,
-            'image'                => (!empty($image) ? $this->prepareImage($image) : ''),
-            'mainEntityOfPage'     => [
+            'applicationCategory' => $version->category_title,
+            'softwareVersion'     => (!empty($version->version) ? $version->version->version : ''),
+            'downloadUrl'         => (new Uri(Uri::root()))->setPath($version->download)->toString(),
+            'datePublished'       => $version->date,
+            'image'               => (!empty($image) ? $this->prepareImage($image) : ''),
+            'mainEntityOfPage'    => [
                 '@type' => 'WebPage',
                 'url'   => $current_url,
             ],
@@ -372,7 +379,7 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                     'interactionType'      => 'https://schema.org/DownloadAction',
                     'userInteractionCount' => (int)$version->downloads ?? 0,
                 ],
-            ]
+            ],
         ];
 
         if ($version->joomla) {
@@ -398,10 +405,10 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
             $changelog = '';
             foreach ($version->changelog as $changelog_item) {
                 $changelog .= Text::_(
-                        'COM_SWJPROJECTS_VERSION_CHANGELOG_ITEM_TYPE_' . strtoupper($changelog_item['type'])
-                    ) . ': ' . $changelog_item['title'] . '. ' . OutputFilter::cleanText(
-                        $changelog_item['description']
-                    ) . ' ';
+                    'COM_SWJPROJECTS_VERSION_CHANGELOG_ITEM_TYPE_' . strtoupper($changelog_item['type'])
+                ) . ': ' . $changelog_item['title'] . '. ' . OutputFilter::cleanText(
+                    $changelog_item['description']
+                ) . ' ';
             }
             if (!empty($changelog)) {
                 $version_microdata['releaseNotes'] = $changelog;
@@ -427,9 +434,9 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
         $graph[] = $this->buildVersionMicrodata($version);
 
         $about_data = [
-            '@id'       => Uri::root().'#/schema/SoftwareApplication/base'
+            '@id' => Uri::root() . '#/schema/SoftwareApplication/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
         $schema->set('@graph', $graph);
     }
 
@@ -468,7 +475,7 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                 '@type' => 'WebPage',
                 'url'   => $current_url,
             ],
-            'itemListElement'  => [],
+            'itemListElement' => [],
         ];
 
         foreach ($documentation as $document) {
@@ -479,9 +486,9 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
         $graph[] = $documentation_microdata;
 
         $about_data = [
-            '@id'       => Uri::root().'#/schema/ListItem/base'
+            '@id' => Uri::root() . '#/schema/ListItem/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
         $schema->set('@graph', $graph);
     }
 
@@ -503,13 +510,13 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
                 ['ignore_request' => false]
             );
         $document = $model->getItem();
-        $graph   = $schema->get('@graph');
-        $graph[] = $this->buildDocumentMicrodata($document);
+        $graph    = $schema->get('@graph');
+        $graph[]  = $this->buildDocumentMicrodata($document);
 
         $about_data = [
-            '@id'       => Uri::root().'#/schema/TechArticle/base'
+            '@id' => Uri::root() . '#/schema/TechArticle/base',
         ];
-        $this->fixAboutInWebPage($about_data,$graph);
+        $this->fixAboutInWebPage($about_data, $graph);
         $schema->set('@graph', $graph);
     }
 
@@ -524,16 +531,16 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
     {
         $current_url        = (new Uri(Uri::root()))->setPath($document->link)->toString();
         $document_microdata = [
-            '@type'               => 'TechArticle',
-            'headline'            => $document->title,
-            'url'                 => $current_url,
-            'description'         => (!empty($document->introtext) ? OutputFilter::cleanText(
+            '@type'       => 'TechArticle',
+            'headline'    => $document->title,
+            'url'         => $current_url,
+            'description' => (!empty($document->introtext) ? OutputFilter::cleanText(
                 $document->introtext
             ) : ''),
-            'mainEntityOfPage'    => [
+            'mainEntityOfPage' => [
                 '@type' => 'WebPage',
                 'url'   => $current_url,
-            ]
+            ],
         ];
 
         $metadata = new Registry($document->metadata);
@@ -553,10 +560,10 @@ final class Softwareapplicationswjprojects extends CMSPlugin implements Subscrib
      *
      * @since 2.6.0
      */
-    private function fixAboutInWebPage(array $about_data, array &$graph):void
+    private function fixAboutInWebPage(array $about_data, array &$graph): void
     {
         foreach ($graph as &$graph_item) {
-            if($graph_item['@type'] == 'WebPage') {
+            if ($graph_item['@type'] == 'WebPage') {
                 $graph_item['about'] = $about_data;
             }
         }

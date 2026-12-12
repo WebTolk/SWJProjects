@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -27,28 +28,28 @@ class HtmlView extends BaseHtmlView
     private $data = null;
 
     /**
-	 * Display the view.
-	 *
-	 * @param   string  $tpl  The name of the template file to parse.
-	 *
-	 * @throws  \Exception
-	 *
-	 * @since  1.0.0
-	 */
-	public function display($tpl = null)
-	{
+     * Display the view.
+     *
+     * @param   string  $tpl  The name of the template file to parse.
+     *
+     * @throws  \Exception
+     *
+     * @since  1.0.0
+     */
+    public function display($tpl = null)
+    {
         $model = $this->getModel();
 
         $this->data = $model->getData();
 
-		// Set response
-		$app = Factory::getApplication();
-		$app->setHeader('Content-Type', $this->data['mimetype'].'; charset='.$this->data['charset'], true);
+        // Set response
+        $app = Factory::getApplication();
+        $app->setHeader('Content-Type', $this->data['mimetype'] . '; charset=' . $this->data['charset'], true);
 
-		$app->sendHeaders();
+        $app->sendHeaders();
 
-		echo $this->data['data'] ?? '';
+        echo $this->data['data'] ?? '';
 
-		$app->close();
-	}
+        $app->close();
+    }
 }

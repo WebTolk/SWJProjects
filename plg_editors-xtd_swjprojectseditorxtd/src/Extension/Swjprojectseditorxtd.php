@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -39,7 +40,6 @@ defined('_JEXEC') or die;
  */
 final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterface
 {
-
     /**
      * Load the language file on instantiation.
      *
@@ -137,17 +137,17 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
         $button = new Button(
             'content_swjprojectseditorxtd',
             [
-                'action'  => 'modal',
-                'text'    => '{SW JProjects}',
-                'icon'    => 'file-add',
-                'link'    => $link->toString(),
+                'action' => 'modal',
+                'text'   => '{SW JProjects}',
+                'icon'   => 'file-add',
+                'link'   => $link->toString(),
                 // This is whole Plugin name, it is needed for keeping backward compatibility
                 'name'    => 'content_swjprojectseditorxtd',
                 'options' => [
                     'height'     => '400px',
                     'width'      => '800px',
                     'modalWidth' => '90',
-                ]
+                ],
             ]
         );
 
@@ -179,7 +179,7 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
         $editor               = $app->getInput()->get('editor', '');
         $swjprojectseditorxtd = Folder::files(JPATH_SITE . "/plugins/content/swjprojects/tmpl");
         $layout_options       = [
-            0 => HTMLHelper::_('select.option', '--none--', Text::_('JNONE'))
+            0 => HTMLHelper::_('select.option', '--none--', Text::_('JNONE')),
         ];
         foreach ($swjprojectseditorxtd as $file) {
             if (File::getExt($file) == "php") {
@@ -189,7 +189,7 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
         }
 
         if (!empty($editor)) {
-            $doc->addScriptOptions('xtd-swjprojectseditorxtd', array('editor' => $editor));
+            $doc->addScriptOptions('xtd-swjprojectseditorxtd', ['editor' => $editor]);
         }
 
         $context = 'com_swjprojects.projects';
@@ -242,7 +242,7 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
                         <?php
                         $attribs = [
                             'class'      => 'form-select',
-                            'aria-label' => 'Choose layout'
+                            'aria-label' => 'Choose layout',
                         ];
 
                         echo HTMLHelper::_(
@@ -250,8 +250,8 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
                             $layout_options,
                             $name = "swjprojectseditorxtd_layout",
                             $attribs,
-                            $key = 'value',
-                            $text = 'text',
+                            $key      = 'value',
+                            $text     = 'text',
                             $selected = 0
                         );
 
@@ -271,7 +271,7 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
                     <div class="input-group mb-3">
                         <input class="form-control" id="filter_search" type="text" name="filter[search]"
                                placeholder="<?php
-                               echo Text::_('JSEARCH_FILTER'); ?>"
+                                echo Text::_('JSEARCH_FILTER'); ?>"
                             <?php
                             if (!empty($filter_search)) {
                                 echo 'value="' . $filter_search . '"';
@@ -292,20 +292,20 @@ final class Swjprojectseditorxtd extends CMSPlugin implements SubscriberInterfac
                         <div class="card h-100 shadow-sm">
                             <div class="card-body">
                                 <h3 class="h5"><?php
-                                    echo $project->title; ?></h3>
+                                echo $project->title; ?></h3>
                             </div>
                             <div class="card-footer bg-transparent d-flex justify-content-between">
                                 <a href="#" data-project-id="<?php
                                 echo $project->id; ?>" data-project-cat-id="<?php
-                                echo $project->catid; ?>" class="stretched-link" data-project-title="<?php
-                                echo htmlspecialchars($project->title); ?>"><?php
-                                    echo Text::_('JSELECT'); ?></a>
+            echo $project->catid; ?>" class="stretched-link" data-project-title="<?php
+            echo htmlspecialchars($project->title); ?>"><?php
+                echo Text::_('JSELECT'); ?></a>
                                 <span class="text-muted">#<?php
-                                    echo $project->id; ?></span>
+                                echo $project->id; ?></span>
                             </div>
                         </div>
                     </div>
-                <?php
+                    <?php
                 endforeach; ?>
             </div>
             <div class="border-top mt-3">

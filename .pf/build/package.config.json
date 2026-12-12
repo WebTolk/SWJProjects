@@ -1,0 +1,41 @@
+{
+  "name": "SW JProjects",
+  "version": "2.8.0",
+  "root": "../..",
+  "packageDir": ".packages",
+  "stageDir": ".pf/tmp/phing",
+  "packageNamePattern": "pkg_swjprojects-{version}.zip",
+  "dateFormat": "d.m.Y",
+  "textExtensions": ["php", "xml", "ini", "sql", "js", "mjs", "css", "svg", "json"],
+  "include": [
+    "pkg_swjprojects.xml",
+    "script.php",
+    "language/**",
+    "com_swjprojects/**",
+    "mod_swjprojects_projects/**",
+    "mod_swjprojects_versions/**",
+    "mod_swjprojects_categories/**",
+    "plg_editors-xtd_swjprojectseditorxtd/**",
+    "plg_content_swjprojects/**",
+    "plg_system_swjprojects/**",
+    "plg_finder_swjprojects_projects/**",
+    "plg_finder_swjprojects_documentation/**",
+    "plg_actionlog_swjprojects/**",
+    "plg_swjprojects_joomlaserverscheme/**",
+    "plg_schemaorg_softwareapplicationswjprojects/**",
+    "plg_console_swjprojects/**"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/tests/**",
+    "**/*.tmp",
+    "**/*.bak",
+    "**/*.log"
+  ],
+  "replace": {
+    "versionDocblock": true,
+    "versionXml": true,
+    "creationDateXml": true,
+    "dateDocblock": true
+  }
+}

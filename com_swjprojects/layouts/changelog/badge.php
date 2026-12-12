@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -29,35 +30,27 @@ extract($displayData);
  */
 
 $css_classes = [
-	'security' => 'badge bg-danger',
-	'fix'      => 'badge bg-dark',
-	'language' => 'badge bg-primary',
-	'addition' => 'badge bg-success',
-	'change'   => 'badge bg-warning',
-	'remove'   => 'badge bg-secondary',
-	'note'     => 'badge bg-info',
+    'security' => 'badge bg-danger',
+    'fix'      => 'badge bg-dark',
+    'language' => 'badge bg-primary',
+    'addition' => 'badge bg-success',
+    'change'   => 'badge bg-warning',
+    'remove'   => 'badge bg-secondary',
+    'note'     => 'badge bg-info',
 ];
 
-if (!empty($css_classes_array))
-{
-
-	$css_classes = array_merge($css_classes, $css_classes_array);
-
+if (!empty($css_classes_array)) {
+    $css_classes = array_merge($css_classes, $css_classes_array);
 }
 
 
 /**
  * $class string has a higher priority
  */
-if (!empty($class))
-{
-
-	$css_class = $class;
-
-}
-else
-{
-	$css_class = $css_classes[$type];
+if (!empty($class)) {
+    $css_class = $class;
+} else {
+    $css_class = $css_classes[$type];
 }
 ?>
 <span class="<?php echo $css_class; ?>"

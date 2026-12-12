@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -20,22 +21,22 @@ defined('_JEXEC') or die;
 
 class KeyController extends FormController
 {
-	/**
-	 * The prefix to use with controller messages.
-	 *
-	 * @var  string
-	 *
-	 * @since  1.3.0
-	 */
-	protected $text_prefix = 'COM_SWJPROJECTS_KEY';
+    /**
+     * The prefix to use with controller messages.
+     *
+     * @var  string
+     *
+     * @since  1.3.0
+     */
+    protected $text_prefix = 'COM_SWJPROJECTS_KEY';
 
-	protected function allowAdd($data = [])
-	{
-		return KeysHelper::can($this->app->getIdentity(), 'create');
-	}
+    protected function allowAdd($data = [])
+    {
+        return KeysHelper::can($this->app->getIdentity(), 'create');
+    }
 
-	protected function allowEdit($data = [], $key = 'id')
-	{
-		return KeysHelper::can($this->app->getIdentity(), 'edit');
-	}
+    protected function allowEdit($data = [], $key = 'id')
+    {
+        return KeysHelper::can($this->app->getIdentity(), 'edit');
+    }
 }
