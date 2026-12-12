@@ -2,6 +2,7 @@
 
 /**
  * @package       SW JProjects
+ * @version 2.8.0
  * @subpackage  Schemaorg.Softwareapplicationswjprojects
  *
  * @copyright   (C) 2024 Open Source Matters, Inc. <https://www.joomla.org>

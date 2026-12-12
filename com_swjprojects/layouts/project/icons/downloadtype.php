@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -23,7 +24,7 @@ extract($displayData);
  *
  */
 
-if (!empty($item->download_type)): ?>
+if (!empty($item->download_type)) : ?>
     <span class="badge bg-dark text-white"
           title="<?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD_TYPE_' . $item->download_type); ?>"> <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD_TYPE_' . $item->download_type); ?></span>
 <?php endif; ?>

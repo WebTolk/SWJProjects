@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -20,11 +21,11 @@ use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
         <li>
             <?php
                 echo HTMLHelper::link(
-	                RouteHelper::getProjectsRoute($item->id), // URL
+                    RouteHelper::getProjectsRoute($item->id), // URL
                     $item->title, // Link text
                     [
-					'class' => 'btn btn-sm btn-light text-nowrap text-dark'
-					] // attribs, like 'class' => 'btn btn-danger' or 'data-category-id' => $item->id
+                    'class' => 'btn btn-sm btn-light text-nowrap text-dark',
+                    ] // attribs, like 'class' => 'btn btn-danger' or 'data-category-id' => $item->id
                 );
             ?>
         </li>

@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -13,6 +14,7 @@ namespace Joomla\Module\Swjprojectscategories\Site\Helper;
 
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
+
 use function defined;
 
 defined('_JEXEC') or die;
@@ -24,7 +26,7 @@ defined('_JEXEC') or die;
  */
 class SwjprojectscategoriesHelper
 {
-    public function getCategories($params, $app):array
+    public function getCategories($params, $app): array
     {
 
         $model = $app->bootComponent('com_swjprojects')
@@ -33,16 +35,14 @@ class SwjprojectscategoriesHelper
 
         $model->setState('params', Factory::getApplication()->getParams());
         $model->setState('filter.published', 1);
+        $model->setState('filter.viewing_access', true);
         $model->setState('list.limit', $params->get('limit', 5));
 
         $ordering = $params->get('ordering');
 
-        if ($ordering === 'rand()')
-        {
+        if ($ordering === 'rand()') {
             $model->setState('list.ordering', Factory::getContainer()->get(DatabaseInterface::class)->getQuery(true)->Rand());
-        }
-        else
-        {
+        } else {
             $direction = $params->get('direction', 1) ? 'DESC' : 'ASC';
             $model->setState('list.direction', $direction);
             $model->setState('list.ordering', $ordering);

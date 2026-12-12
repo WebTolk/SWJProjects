@@ -1,5 +1,8 @@
 .idea
 .phing
 .packages
+/.pf/tmp/
 node_modules
 package-lock.json
+.serena
+.playwright-mcp

@@ -7,5 +7,11 @@
 		<action name="core.delete" title="JACTION_DELETE" description="JACTION_DELETE_COMPONENT_DESC"/>
 		<action name="core.edit" title="JACTION_EDIT" description="JACTION_EDIT_COMPONENT_DESC"/>
 		<action name="core.edit.state" title="JACTION_EDITSTATE" description="JACTION_EDITSTATE_COMPONENT_DESC"/>
+		<action name="keys.view" title="COM_SWJPROJECTS_ACTION_KEYS_VIEW" description="COM_SWJPROJECTS_ACTION_KEYS_VIEW_DESC"/>
+		<action name="keys.create" title="COM_SWJPROJECTS_ACTION_KEYS_CREATE" description="COM_SWJPROJECTS_ACTION_KEYS_CREATE_DESC"/>
+		<action name="keys.edit" title="COM_SWJPROJECTS_ACTION_KEYS_EDIT" description="COM_SWJPROJECTS_ACTION_KEYS_EDIT_DESC"/>
+		<action name="keys.regenerate" title="COM_SWJPROJECTS_ACTION_KEYS_REGENERATE" description="COM_SWJPROJECTS_ACTION_KEYS_REGENERATE_DESC"/>
+		<action name="keys.edit.state" title="COM_SWJPROJECTS_ACTION_KEYS_EDIT_STATE" description="COM_SWJPROJECTS_ACTION_KEYS_EDIT_STATE_DESC"/>
+		<action name="keys.delete" title="COM_SWJPROJECTS_ACTION_KEYS_DELETE" description="COM_SWJPROJECTS_ACTION_KEYS_DELETE_DESC"/>
 	</section>
 </access>

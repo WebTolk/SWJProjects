@@ -36,6 +36,17 @@
 			   layout="joomla.form.field.list-fancy-select">
 			<option value="">COM_SWJPROJECTS_MAINTAINER_SELECT</option>
 		</field>
+		<field name="access" type="accesslevel" label="JFIELD_ACCESS_LABEL"
+		       description="JFIELD_ACCESS_DESC" default="0" filter="uint">
+			<option value="0">JGLOBAL_INHERIT</option>
+		</field>
+		<field name="show_noauth" type="radio"
+		       label="COM_SWJPROJECTS_PROJECT_SHOW_NOAUTH"
+		       description="COM_SWJPROJECTS_PROJECT_SHOW_NOAUTH_DESC"
+		       default="0" filter="uint" validate="options" layout="joomla.form.field.radio.switcher">
+			<option value="0">JNO</option>
+			<option value="1">JYES</option>
+		</field>
 		<field name="state" type="list"
 			   label="JSTATUS"
 			   description="JFIELD_PUBLISHED_DESC"
@@ -143,6 +154,21 @@
 		</field>
 	</fieldset>
 	<fieldset name="relations" label="COM_SWJPROJECTS_RELATIONS">
+		<field name="relations_mode" type="hidden" filter="cmd"/>
+		<field name="relations_revision" type="hidden" filter="cmd"/>
+		<field name="relations_confirm" type="hidden" filter="string"/>
+		<field name="related_projects" type="projects" multiple="true"
+			   label="COM_SWJPROJECTS_RELATIONS_GROUP"
+			   description="COM_SWJPROJECTS_RELATIONS_GROUP_DESC"
+			   layout="joomla.form.field.list-fancy-select" filter="intarray"/>
+		<field name="external_relations" type="subform" multiple="true" validate="subform"
+			   label="COM_SWJPROJECTS_RELATIONS_EXTERNAL_LINKS">
+			<form>
+				<field name="title" type="text" label="COM_SWJPROJECTS_RELATIONS_TITLE" class="input-xxlarge"/>
+				<field name="link" type="text" label="COM_SWJPROJECTS_RELATIONS_LINK" class="input-xxlarge"/>
+				<field name="icon" type="media" label="COM_SWJPROJECTS_RELATIONS_ICON"/>
+			</form>
+		</field>
 		<field name="relations" type="subform"
 			   label="COM_SWJPROJECTS_RELATIONS"
 			   multiple="true">

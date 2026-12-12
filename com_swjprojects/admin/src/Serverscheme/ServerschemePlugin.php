@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -10,6 +11,7 @@
  */
 
 namespace Joomla\Component\SWJProjects\Administrator\Serverscheme;
+
 use Joomla\CMS\Plugin\CMSPlugin;
 
 use function defined;
@@ -18,7 +20,6 @@ defined('_JEXEC') or die;
 
 abstract class ServerschemePlugin extends CMSPlugin
 {
-
     /**
      * @var string
      * @since 2.5.0
@@ -97,11 +98,11 @@ abstract class ServerschemePlugin extends CMSPlugin
         return $this->scheme;
     }
 
-    public function getMimeType():string
+    public function getMimeType(): string
     {
         return $this->mimeType;
     }
-    public function getCharset():string
+    public function getCharset(): string
     {
         return $this->charset;
     }

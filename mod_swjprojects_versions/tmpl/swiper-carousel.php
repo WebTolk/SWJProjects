@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -11,9 +12,9 @@
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Factory;
 
 /**
  * You can use these variables here
@@ -27,7 +28,7 @@ use Joomla\CMS\Factory;
  * @var array                                  $items    The versions list
  */
 
-$css='
+$css = '
 .badge-comp {background-color:#28A745;}
 .badge-file {background-color:#c4c4c4;}
 .badge-lang {background-color:#FD7E14;}
@@ -49,65 +50,65 @@ $wa->addInlineStyle($css);
  */
 $wa->useScript('swiper-bundle')->useStyle('swiper-bundle');
 
-$unique = 'mod_swjprojects_header_'.$module->id;
+$unique = 'mod_swjprojects_header_' . $module->id;
 
 ?>
  <div class="<?php echo $unique; ?> swiper">
     <div class="swiper-wrapper mb-4">
 
-	<?php foreach ($items as $i => $item) :?>
-		<article class="swiper-slide h-auto">
-			<div class="card rounded-0 shadow-hover h-100 item-<?php echo $item->id; ?>">
-				<header class="card-header bg-white border-0">
-					<small clas="text-muted"><strong><i class="fas fa-calendar-alt" title="<?php echo Text::_('JDATE'); ?>"></i> </strong>
-						<?php echo HTMLHelper::_('date', $item->date, Text::_('DATE_FORMAT_LC3')); ?>
-					</small>
-				</header>
-				<div class="card-body">
-					<h2 class="h6">
-						<a class="text-dark" href="<?php echo $item->project->link; ?>"><?php echo $item->title; ?></a>
-					</h2> 
-				</div>
-				<div class="card-footer  bg-white border-0">
-					<ul class="d-flex list-unstyled mb-1">
-						<li class="me-2">
-							<span class="fw-bold"><i class="fas fa-tag" title="<?php echo Text::_('COM_SWJPROJECTS_VERSION_TAG'); ?>"></i></span>
-							<span class="text-<?php echo ($item->tag->key == 'stable') ? 'success' : 'error'; ?>">
-								<?php echo $item->tag->title; ?>
-							</span>
-						</li>
-						<?php if (!empty($item->joomla_version)): ?>
-							<li class="me-2">
-								<span class="fw-bold"><i class="fab fa-joomla" title="<?php echo Text::_('COM_SWJPROJECTS_JOOMLA_VERSION'); ?>"></i> </span>
-								<?php echo $item->joomla_version; ?>
-							</li>
-						<?php endif; ?>
-						<?php if ($item->downloads): ?>
-							<li class="me-2">
-								<span class="fw-bold"><i class="fas fa-download" title="<?php echo Text::_('COM_SWJPROJECTS_STATISTICS_DOWNLOADS'); ?>"></i></span>
-								<?php echo $item->downloads; ?>
-							</li>
-						<?php endif; ?>
-					</ul>
-				</div>
-				<footer class="card-footer bg-white border-0">
-					<?php if ($item->download_type === 'paid'): ?>
-						<a href="<?php echo $item->project->link; ?>"
-						   class="btn btn-success" data-btn-download>
-							<?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
-						</a>
-					<?php elseif ($item->download_type === 'free'): ?>
-						<a href="<?php echo $item->download; ?>" target="_blank"
-						   class="btn btn-dark" data-btn-download>
-							<?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-						</a>
-					<?php endif; ?>
-				</footer>
-			</div>
-		</article>
-	<?php endforeach; ?>
-	</div>
-		 <!-- If we need pagination -->
+    <?php foreach ($items as $i => $item) :?>
+        <article class="swiper-slide h-auto">
+            <div class="card rounded-0 shadow-hover h-100 item-<?php echo $item->id; ?>">
+                <header class="card-header bg-white border-0">
+                    <small clas="text-muted"><strong><i class="fas fa-calendar-alt" title="<?php echo Text::_('JDATE'); ?>"></i> </strong>
+                        <?php echo HTMLHelper::_('date', $item->date, Text::_('DATE_FORMAT_LC3')); ?>
+                    </small>
+                </header>
+                <div class="card-body">
+                    <h2 class="h6">
+                        <a class="text-dark" href="<?php echo $item->project->link; ?>"><?php echo $item->title; ?></a>
+                    </h2>
+                </div>
+                <div class="card-footer  bg-white border-0">
+                    <ul class="d-flex list-unstyled mb-1">
+                        <li class="me-2">
+                            <span class="fw-bold"><i class="fas fa-tag" title="<?php echo Text::_('COM_SWJPROJECTS_VERSION_TAG'); ?>"></i></span>
+                            <span class="text-<?php echo ($item->tag->key == 'stable') ? 'success' : 'error'; ?>">
+                                <?php echo $item->tag->title; ?>
+                            </span>
+                        </li>
+                        <?php if (!empty($item->joomla_version)) : ?>
+                            <li class="me-2">
+                                <span class="fw-bold"><i class="fab fa-joomla" title="<?php echo Text::_('COM_SWJPROJECTS_JOOMLA_VERSION'); ?>"></i> </span>
+                                <?php echo $item->joomla_version; ?>
+                            </li>
+                        <?php endif; ?>
+                        <?php if ($item->downloads) : ?>
+                            <li class="me-2">
+                                <span class="fw-bold"><i class="fas fa-download" title="<?php echo Text::_('COM_SWJPROJECTS_STATISTICS_DOWNLOADS'); ?>"></i></span>
+                                <?php echo $item->downloads; ?>
+                            </li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+                <footer class="card-footer bg-white border-0">
+                    <?php if ($item->download_type === 'paid') : ?>
+                        <a href="<?php echo $item->project->link; ?>"
+                           class="btn btn-success" data-btn-download>
+                            <?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
+                        </a>
+                    <?php elseif ($item->download_type === 'free') : ?>
+                        <a href="<?php echo $item->download; ?>" target="_blank"
+                           class="btn btn-dark" data-btn-download>
+                            <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
+                        </a>
+                    <?php endif; ?>
+                </footer>
+            </div>
+        </article>
+    <?php endforeach; ?>
+    </div>
+         <!-- If we need pagination -->
     <div class="swiper-pagination swiper-pagination_<?php echo $unique; ?>"></div>
 
     <!-- If we need navigation buttons -->

@@ -3,6 +3,7 @@
 	<fieldset>
 		<field name="changelog"
 			   type="subform"
+			   validate="subform"
 			   label="COM_SWJPROJECTS_VERSION_CHANGELOG"
 			   multiple="true"
 			   class="stack">
@@ -24,6 +25,16 @@
 					<option value="note">COM_SWJPROJECTS_VERSION_CHANGELOG_ITEM_TYPE_NOTE</option>
 					<option value="remove">COM_SWJPROJECTS_VERSION_CHANGELOG_ITEM_TYPE_REMOVE</option>
 					<option value="security">COM_SWJPROJECTS_VERSION_CHANGELOG_ITEM_TYPE_SECURITY</option>
+				</field>
+				<field name="severity" type="list"
+					   label="COM_SWJPROJECTS_CHANGELOG_SECURITY_LEVEL"
+					   description="COM_SWJPROJECTS_CHANGELOG_SECURITY_LEVEL_DESC"
+					   showon="type:security" default="1" validate="options">
+					<option value="0">COM_SWJPROJECTS_CHANGELOG_SECURITY_NONE</option>
+					<option value="1">COM_SWJPROJECTS_CHANGELOG_SECURITY_LOW</option>
+					<option value="2">COM_SWJPROJECTS_CHANGELOG_SECURITY_MEDIUM</option>
+					<option value="3">COM_SWJPROJECTS_CHANGELOG_SECURITY_HIGH</option>
+					<option value="4">COM_SWJPROJECTS_CHANGELOG_SECURITY_CRITICAL</option>
 				</field>
 				<field name="description"
 					   type="textarea"

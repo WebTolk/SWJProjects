@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -27,26 +28,32 @@ $link         = '';
 $title        = '';
 $link_attribs = [];
 
-if (($item->download_type === 'paid' && $item->payment->get('link')))
-{
-	$link         = $item->payment->get('link');
-	$title        = '<i class="fas fa-shopping-basket"></i>' . Text::_('COM_SWJPROJECTS_BUY');
-	$link_attribs = [
-		'class'             => 'btn btn-success me-2 mb-2',
-		'data-btn-download' => true,
-		'target'            => '_blank'
-	];
-
+if (!empty($item->can_download)) {
+    $link         = $item->download;
+    $title        = '<i class="fas fa-download"></i> ' . Text::_('COM_SWJPROJECTS_DOWNLOAD');
+    $link_attribs = [
+        'class'             => 'btn btn-success me-2 mb-2',
+        'data-btn-download' => true,
+        'target'            => '_blank',
+    ];
+} elseif (($item->download_type === 'paid' && $item->payment->get('link'))) {
+    $link         = $item->payment->get('link');
+    $title        = '<i class="fas fa-shopping-basket"></i>' . Text::_('COM_SWJPROJECTS_BUY');
+    $link_attribs = [
+        'class'             => 'btn btn-success me-2 mb-2',
+        'data-btn-download' => true,
+        'target'            => '_blank',
+    ];
+} elseif ($item->download_type === 'free') {
+    $link         = $item->download;
+    $title        = '<i class="fas fa-download"></i> ' . Text::_('COM_SWJPROJECTS_DOWNLOAD');
+    $link_attribs = [
+        'class'             => 'btn btn-success me-2 mb-2',
+        'data-btn-download' => true,
+        'target'            => '_blank',
+    ];
 }
-elseif ($item->download_type === 'free')
-{
-	$link         = $item->download;
-	$title        = '<i class="fas fa-download"></i> ' . Text::_('COM_SWJPROJECTS_DOWNLOAD');
-	$link_attribs = [
-		'class'             => 'btn btn-success me-2 mb-2',
-		'data-btn-download' => true,
-		'target'            => '_blank'
-	];
-}
 
-echo HTMLHelper::link($link, $title, $link_attribs);
+if ($link !== '') {
+    echo HTMLHelper::link($link, $title, $link_attribs);
+}
