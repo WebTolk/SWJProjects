@@ -24,7 +24,6 @@ use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
-use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\MaintainerHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
@@ -247,6 +246,8 @@ class ProjectModel extends ItemModel
                           );
                 }
 
+                VersionResolver::selectRestrictedRelease($db, $query);
+
                 // Count over versions for download counter
                 $subQuerySumDownloads = $db->getQuery(true);
                 $subQuerySumDownloads
@@ -383,17 +384,12 @@ class ProjectModel extends ItemModel
                 );
 
                 // Set link
-                $downloadKey         = $data->download_type === 'paid' ? KeysHelper::getUserProjectKey(
-                    (int) $data->id
-                ) : null;
-                $data->can_download  = $downloadKey !== null;
                 $data->slug          = $data->id . ':' . $data->alias;
                 $data->cslug         = ($data->category) ? $data->category->slug : $data->catid;
                 $data->link          = Route::_(RouteHelper::getProjectRoute($data->slug, $data->cslug));
                 $data->versions      = Route::_(RouteHelper::getVersionsRoute($data->slug, $data->cslug));
-                $data->download      = Route::_(
-                    RouteHelper::getDownloadRoute(null, null, $data->element, $downloadKey)
-                );
+                $data->version       = $this->getVersion($data->id);
+                RouteHelper::setProjectDownload($data, (bool) $data->version, true);
                 $data->documentation = (!$data->documentation) ? false :
                     Route::_(RouteHelper::getDocumentationRoute($data->slug, $data->cslug));
                 foreach ($data->urls as $link) {
@@ -403,9 +399,6 @@ class ProjectModel extends ItemModel
                     }
                 }
 
-
-                // Set version
-                $data->version = $this->getVersion($data->id);
 
                 // Set params
                 $params       = new Registry($data->params);

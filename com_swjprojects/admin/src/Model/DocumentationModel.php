@@ -42,8 +42,8 @@ class DocumentationModel extends ListModel
             $config['filter_fields'] = [
                 'id', 'd.id',
                 'published', 'state', 'd.state',
-                'title', 't_d.title' .
-                'project', 'project_id', 'd.project_id', 'p.id',
+                'title', 't_d.title',
+                'project_id', 'd.project_id', 'p.id',
                 'project_title', 't_p.title',
             ];
         }
@@ -92,8 +92,8 @@ class DocumentationModel extends ListModel
         $this->setState('filter.published', $published);
 
         // Set project filter state
-        $project = $this->getUserStateFromRequest($this->context . '.filter.project', 'filter_project', '');
-        $this->setState('filter.project', $project);
+        $project = $this->getUserStateFromRequest($this->context . '.filter.project_id', 'filter_project_id', '');
+        $this->setState('filter.project_id', $project);
 
         // List state information
         $ordering  = empty($ordering) ? 'd.ordering' : $ordering;
@@ -115,7 +115,7 @@ class DocumentationModel extends ListModel
     {
         $id .= ':' . $this->getState('filter.search');
         $id .= ':' . $this->getState('filter.published');
-        $id .= ':' . $this->getState('filter.project');
+        $id .= ':' . $this->getState('filter.project_id');
 
         return parent::getStoreId($id);
     }
@@ -157,7 +157,7 @@ class DocumentationModel extends ListModel
         }
 
         // Filter by project state
-        $project = $this->getState('filter.project');
+        $project = $this->getState('filter.project_id');
         if (is_numeric($project)) {
             $query->where('d.project_id = ' . (int) $project);
         }
@@ -166,7 +166,7 @@ class DocumentationModel extends ListModel
         $search = $this->getState('filter.search');
         if (!empty($search)) {
             if (stripos($search, 'id:') === 0) {
-                $query->where('v.id = ' . (int) substr($search, 3));
+                $query->where('d.id = ' . (int) substr($search, 3));
             } else {
                 $sql     = [];
                 $columns = ['ta_d.title', 'ta_d.introtext', 'ta_d.fulltext', 'p.element', 't_p.title'];

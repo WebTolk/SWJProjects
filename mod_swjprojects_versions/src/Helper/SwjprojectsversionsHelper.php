@@ -35,9 +35,10 @@ class SwjprojectsversionsHelper
 
         $model->setState('params', Factory::getApplication()->getParams());
         $model->setState('filter.published', 1);
+        $model->setState('project.id', (int) $params->get('project', 0));
         $model->setState('list.limit', $params->get('limit', 5));
 
-        $ordering = $params->get('ordering');
+        $ordering = $params->get('ordering', 'v.date');
 
         if ($ordering === 'rand()') {
             $model->setState('list.ordering', Factory::getContainer()->get(DatabaseInterface::class)->getQuery(true)->Rand());

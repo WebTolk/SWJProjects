@@ -45,18 +45,4 @@ export default [
     files: ['**/field-images{,.min}.js'],
     languageOptions: { globals: { dragula: 'readonly' } },
   },
-  {
-    // The bundled dragula distribution supports AMD and CommonJS.
-    files: ['**/dragula{,.min}.js'],
-    languageOptions: {
-      globals: {
-        define: 'readonly',
-        exports: 'readonly',
-        global: 'readonly',
-        module: 'readonly',
-        require: 'readonly',
-        setImmediate: 'readonly',
-      },
-    },
-  },
 ];

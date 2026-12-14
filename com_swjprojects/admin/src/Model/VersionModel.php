@@ -307,10 +307,22 @@ class VersionModel extends AdminModel
      */
     protected function loadFormData()
     {
-        $data = Factory::getApplication()->getUserState('com_swjprojects.edit.version.data', []);
+        $app  = Factory::getApplication();
+        $data = $app->getUserState('com_swjprojects.edit.version.data', []);
+
         if (empty($data)) {
             $data = $this->getItem();
+
+            if ($data && !$this->getState('version.id') && empty($data->project_id)) {
+                $filters   = (array) $app->getUserState('com_swjprojects.versions.filter');
+                $projectId = $app->getInput()->getInt('project_id', (int) ($filters['project_id'] ?? 0));
+
+                if ($projectId > 0) {
+                    $data->project_id = $projectId;
+                }
+            }
         }
+
         $this->preprocessData('com_swjprojects.version', $data);
 
         return $data;

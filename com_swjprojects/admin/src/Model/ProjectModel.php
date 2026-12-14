@@ -266,6 +266,9 @@ class ProjectModel extends AdminModel
         $data = Factory::getApplication()->getUserState('com_swjprojects.edit.project.data', []);
         if (empty($data)) {
             $data = $this->getItem();
+            if ($data && (empty($data->id) || (int) $data->show_noauth === -1)) {
+                $data->show_noauth = '';
+            }
         } elseif (is_array($data)) {
             // A failed submit is reloaded from Joomla's edit state. Keep unrelated
             // edits, but never let a stale selection remove newly added members.
@@ -388,6 +391,13 @@ class ProjectModel extends AdminModel
      */
     public function save($data)
     {
+        // Joomla submits an empty string for Use Global. Keep it distinct from an explicit No.
+        if (!Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects')) {
+            unset($data['show_noauth']);
+        } elseif (($data['show_noauth'] ?? null) === '') {
+            $data['show_noauth'] = -1;
+        }
+
         $pk    = (!empty($data['id'])) ? $data['id'] : (int) $this->getState($this->getName() . '.id');
         $table = $this->getTable();
         $isNew = true;

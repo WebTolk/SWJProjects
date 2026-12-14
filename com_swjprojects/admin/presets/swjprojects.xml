@@ -8,7 +8,7 @@
 		title="COM_SWJPROJECTS"
 		type="heading"
 		element="com_swjprojects"
-		icon="folder-open"
+		icon="folder-open swjprojects-dashboard-menu"
 		class="class:folder-open swjprojects-preset-root"
 		dashboard="swjprojects"
 	>

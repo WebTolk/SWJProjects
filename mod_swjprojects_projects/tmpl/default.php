@@ -14,6 +14,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
 
 /**
  * You can use these variables here
@@ -85,16 +86,11 @@ use Joomla\CMS\Language\Text;
                 <?php endif; ?>
                 <div class="clearfix">
                     <div class="btn-group pull-right">
-                        <?php if (($item->download_type === 'paid' && $item->payment->get('link'))) : ?>
-                            <a href="<?php echo $item->payment->get('link'); ?>" class="btn btn-success">
-                                <?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
-                            </a>
-                        <?php elseif ($item->download_type === 'free') : ?>
-                            <a href="<?php echo $item->download; ?>" class="btn btn-primary"
-                               target="_blank">
-                                <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                            </a>
-                        <?php endif; ?>
+                        <?php echo LayoutHelper::render('components.swjprojects.project.urls.downloadorbuy', [
+                            'item'          => $item,
+                            'compact'       => true,
+                            'downloadClass' => 'btn btn-primary',
+                        ]); ?>
                         <a href="<?php echo $item->link; ?>" class="btn">
                             <?php echo Text::_('COM_SWJPROJECTS_MORE'); ?>
                         </a>

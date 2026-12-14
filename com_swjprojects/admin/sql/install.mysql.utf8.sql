@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_projects`
     `catid`                 int(11)                                                NOT NULL DEFAULT 0,
     `access`                int(11)                                                NOT NULL DEFAULT 0,
     `additional_categories` text                                                   NULL,
-    `show_noauth`           tinyint(1)                                             NOT NULL DEFAULT 0,
+    `show_noauth`           tinyint(1)                                             NOT NULL DEFAULT -1,
     `maintainer_id`         int(11)                                                NOT NULL DEFAULT 0,
     `download_type`         varchar(100)                                           NOT NULL DEFAULT 'free',
     `joomla`                text                                                   NULL,

@@ -14,6 +14,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
 
 /**
  * You can use these variables here
@@ -33,12 +34,11 @@ use Joomla\CMS\Language\Text;
         <div class="item-<?php echo $item->id; ?>">
             <h2 class="title">
                 <a href="<?php echo $item->link; ?>"><?php echo $item->title; ?></a>
-                <?php if ($item->download_type === 'free') : ?>
-                    <a href="<?php echo $item->download; ?>" target="_blank"
-                       class="btn btn-<?php echo ($item->tag->key == 'stable') ? 'success' : 'inverse'; ?> pull-right">
-                        <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                    </a>
-                <?php endif; ?>
+                <?php echo LayoutHelper::render('components.swjprojects.project.urls.downloadorbuy', [
+                    'item'          => $item,
+                    'compact'       => true,
+                    'downloadClass' => $item->tag->key === 'stable' ? 'btn btn-success pull-right' : 'btn btn-inverse pull-right',
+                ]); ?>
             </h2>
             <ul class="unstyled">
                 <li>

@@ -199,6 +199,16 @@ return new class () implements ServiceProviderInterface {
 
                     // Check dashboard link metadata on the component administrator menu item
                     $this->checkDashboardMenuLink();
+
+                    if ($type === 'update') {
+                        $this->deleteFiles = [
+                            '/media/com_swjprojects/js/dragula.js',
+                            '/media/com_swjprojects/js/dragula.min.js',
+                            '/media/com_swjprojects/css/dragula.css',
+                            '/media/com_swjprojects/css/dragula.min.css',
+                        ];
+                        $this->removeFiles();
+                    }
                 }
 
                 return true;

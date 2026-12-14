@@ -17,7 +17,7 @@ use Joomla\Module\Swjprojectsversions\Site\Helper\SwjprojectsversionsHelper;
 
 use function defined;
 
-defined('JPATH_PLATFORM') or die;
+defined('_JEXEC') or die;
 /**
  * Dispatcher class for mod_swjprojects_versions
  *

@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace Joomla\Plugin\System\Swjprojects\Extension;
 
+use Joomla\CMS\Application\CMSWebApplicationInterface;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Menu\PreprocessMenuItemsEvent;
 use Joomla\CMS\Menu\AdministratorMenuItem;
@@ -94,6 +95,12 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
         $this->getApplication()->getLanguage()->load('com_swjprojects', JPATH_ADMINISTRATOR);
         $this->getApplication()->getLanguage()->load('com_swjprojects.sys', JPATH_ADMINISTRATOR);
 
+        if ($context === 'administrator.module.mod_submenu') {
+            $this->prepareDashboardMenu($children);
+
+            return;
+        }
+
         if ($this->getAdministratorMenuPlacement() === self::MENU_PLACEMENT_TOP) {
             $this->removeSwjprojectsAdministratorComponentsMenuItem($context, $children);
             $this->loadSwjprojectsTopLevelAdministratorMenu($context, $children);
@@ -102,6 +109,32 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
         }
 
         $event->updateItems($this->getCurrentAdministratorMenuItems($children));
+    }
+
+    /** Keep Joomla's menu links, permission checks and quick tasks intact. */
+    private function prepareDashboardMenu(array $children): void
+    {
+        $app = $this->getApplication();
+
+        if (
+            !$app instanceof CMSWebApplicationInterface || !$app->isClient('administrator')
+            || $app->getInput()->getCmd('option') !== 'com_cpanel'
+            || $app->getInput()->getCmd('dashboard') !== 'swjprojects'
+        ) {
+            return;
+        }
+
+        foreach ($children as $item) {
+            if ($item instanceof AdministratorMenuItem && $item->element === 'com_swjprojects' && $item->type === 'heading') {
+                $app->getDocument()->getWebAssetManager()->registerAndUseStyle(
+                    'com_swjprojects.dashboard',
+                    'com_swjprojects/dashboard.css',
+                    ['version' => 'auto']
+                );
+
+                return;
+            }
+        }
     }
 
     /**

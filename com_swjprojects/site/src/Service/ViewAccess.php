@@ -9,6 +9,7 @@ namespace Joomla\Component\SWJProjects\Site\Service;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\StatefulModelInterface;
 use Joomla\Database\DatabaseInterface;
@@ -21,6 +22,11 @@ final class ViewAccess
 {
     // Joomla Access::getAuthorisedViewLevels() grants Public (1) to every identity.
     public const PUBLIC_LEVEL = 1;
+
+    public static function showGuestTeasersByDefault(): bool
+    {
+        return (int) ComponentHelper::getParams('com_swjprojects')->get('show_noauth', 0) === 1;
+    }
 
     /** Apply the same editor permissions to the toolbar and the site request. */
     public static function canPreview(): bool

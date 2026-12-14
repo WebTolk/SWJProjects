@@ -35,7 +35,7 @@
 						type="list"
 						label="MOD_SWJPROJECTS_FIELD_ORDERING_LABEL"
 						description="MOD_SWJPROJECTS_FIELD_ORDERING_DESC"
-						default="list.ordering"
+						default="ordering"
 						validate="options"
 				>
 					<option value="download_type">MOD_SWJPROJECTS_DOWNLOAD_TYPE</option>

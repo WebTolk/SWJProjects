@@ -17,6 +17,10 @@
 	</languages>
 	<files>
 		<folder type="component" id="com_swjprojects">com_swjprojects</folder>
+		<folder type="module" id="mod_swjprojects_stats" client="administrator">mod_swjprojects_stats</folder>
+		<folder type="module" id="mod_swjprojects_top_hits" client="administrator">mod_swjprojects_top_hits</folder>
+		<folder type="module" id="mod_swjprojects_top_projects" client="administrator">mod_swjprojects_top_projects</folder>
+		<folder type="module" id="mod_swjprojects_top_versions" client="administrator">mod_swjprojects_top_versions</folder>
 		<folder type="module" id="mod_swjprojects_projects" client="site">mod_swjprojects_projects</folder>
 		<folder type="module" id="mod_swjprojects_versions" client="site">mod_swjprojects_versions</folder>
 		<folder type="module" id="mod_swjprojects_categories" client="site">mod_swjprojects_categories</folder>

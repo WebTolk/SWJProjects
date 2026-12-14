@@ -5,6 +5,10 @@
     <arg name="extensions" value="php"/>
     <file>script.php</file>
     <file>com_swjprojects</file>
+    <file>mod_swjprojects_stats</file>
+    <file>mod_swjprojects_top_hits</file>
+    <file>mod_swjprojects_top_projects</file>
+    <file>mod_swjprojects_top_versions</file>
     <file>mod_swjprojects_projects</file>
     <file>mod_swjprojects_versions</file>
     <file>mod_swjprojects_categories</file>

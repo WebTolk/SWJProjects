@@ -45,6 +45,9 @@ return new class () implements ServiceProviderInterface {
              */
             protected DatabaseDriver $db;
 
+            /** Only initialise the unpublished instances created by Joomla during this install. */
+            private int $previousModuleId = 0;
+
             /**
              * Minimum Joomla version required to install the extension.
              *
@@ -79,9 +82,9 @@ return new class () implements ServiceProviderInterface {
             /**
              * This method is called after a component is installed.
              *
-             * @param   \stdClass  $installer  - Parent object calling this method.
+             * @param   InstallerAdapter  $adapter  Parent installer.
              *
-             * @return void
+             * @return  boolean
              */
             public function install(InstallerAdapter $adapter): bool
             {
@@ -132,6 +135,11 @@ return new class () implements ServiceProviderInterface {
             public function preflight(string $type, InstallerAdapter $adapter): bool
             {
 
+                if ($type !== 'uninstall') {
+                    $query                  = $this->db->createQuery()->select('MAX(id)')->from($this->db->quoteName('#__modules'));
+                    $this->previousModuleId = (int) $this->db->setQuery($query)->loadResult();
+                }
+
                 // Check compatible
                 if (!$this->checkCompatible($adapter->getElement())) {
                     return false;
@@ -160,6 +168,7 @@ return new class () implements ServiceProviderInterface {
 
                 if ($type !== 'uninstall') {
                     $this->checkKeysParams();
+                    $this->publishDashboardModules();
 
                     $smiles    = [
                         '&#9786;', '&#128512;', '&#128521;', '&#128525;', '&#128526;', '&#128522;', '&#128591;',
@@ -222,6 +231,56 @@ return new class () implements ServiceProviderInterface {
                 $this->app->enqueueMessage($html, 'info');
 
                 return true;
+            }
+
+            /** Keep existing positions, titles, settings and publication states on upgrades. */
+            private function publishDashboardModules(): void
+            {
+                $db      = $this->db;
+                $modules = [
+                    'mod_swjprojects_stats',
+                    'mod_swjprojects_top_hits',
+                    'mod_swjprojects_top_projects',
+                    'mod_swjprojects_top_versions',
+                ];
+                $query = $db->createQuery()
+                    ->select('id, module, title')
+                    ->from($db->quoteName('#__modules'))
+                    ->where('client_id = 1 AND published = 0')
+                    ->where('position = ' . $db->quote(''))
+                    ->where('id > ' . $this->previousModuleId)
+                    ->whereIn('module', $modules, \Joomla\Database\ParameterType::STRING)
+                    ->order('id ASC');
+                $instances = $db->setQuery($query)->loadObjectList();
+
+                if (!$instances) {
+                    return;
+                }
+
+                /** @var \Joomla\Component\Modules\Administrator\Extension\ModulesComponent $component */
+                $component = $this->app->bootComponent('com_modules');
+                $factory   = $component->getMVCFactory();
+                /** @var \Joomla\Component\Modules\Administrator\Model\ModuleModel $model */
+                $model     = $factory->createModel('Module', 'Administrator', ['ignore_request' => true]);
+                $position  = 'cpanel-swjprojects';
+                $order     = $model->getTable()->getNextOrder('client_id = 1 AND position = ' . $db->quote($position));
+
+                foreach ($instances as $instance) {
+                    $data = [
+                        'id'         => (int) $instance->id,
+                        'module'     => $instance->module,
+                        'title'      => $instance->title,
+                        'client_id'  => 1,
+                        'position'   => $position,
+                        'ordering'   => $order++,
+                        'published'  => 1,
+                        'assignment' => 0,
+                    ];
+
+                    if (!$model->save($data)) {
+                        throw new \RuntimeException($model->getError());
+                    }
+                }
             }
 
             /**

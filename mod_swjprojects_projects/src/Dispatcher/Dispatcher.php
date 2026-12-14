@@ -21,7 +21,7 @@ use Joomla\Registry\Registry;
 
 use function defined;
 
-defined('JPATH_PLATFORM') or die;
+defined('_JEXEC') or die;
 
 /**
  * Dispatcher class for mod_swjprojects_projects

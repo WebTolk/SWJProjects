@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="module" client="administrator" method="upgrade">
+	<name>MOD_SWJPROJECTS_TOP_HITS</name>
+	<author>Sergey Tolkachyov</author>
+	<creationDate>14.12.2026</creationDate>
+	<copyright>Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.</copyright>
+	<license>GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html</license>
+	<authorUrl>https://web-tolk.ru</authorUrl>
+	<version>2.8.0</version>
+	<description>MOD_SWJPROJECTS_TOP_HITS_DESCRIPTION</description>
+	<namespace path="src">Joomla\Module\SwjprojectsTopHits</namespace>
+	<files>
+		<folder module="mod_swjprojects_top_hits">services</folder>
+		<folder>src</folder>
+		<folder>tmpl</folder>
+	</files>
+	<languages folder="language">
+		<language tag="en-GB">en-GB/mod_swjprojects_top_hits.ini</language>
+		<language tag="en-GB">en-GB/mod_swjprojects_top_hits.sys.ini</language>
+		<language tag="ru-RU">ru-RU/mod_swjprojects_top_hits.ini</language>
+		<language tag="ru-RU">ru-RU/mod_swjprojects_top_hits.sys.ini</language>
+	</languages>
+	<config>
+		<fields name="params">
+			<fieldset name="basic">
+				<field name="count" type="number" label="MOD_SWJPROJECTS_TOP_HITS_COUNT" default="5" min="1" max="100" filter="integer" validate="number"/>
+			</fieldset>
+			<fieldset name="advanced">
+				<field name="layout" type="modulelayout" label="JFIELD_ALT_LAYOUT_LABEL" validate="moduleLayout"/>
+				<field name="moduleclass_sfx" type="textarea" label="COM_MODULES_FIELD_MODULECLASS_SFX_LABEL" rows="3" validate="CssIdentifier"/>
+				<field name="automatic_title" type="radio" label="COM_MODULES_FIELD_AUTOMATIC_TITLE_LABEL"
+					   layout="joomla.form.field.radio.switcher" default="1" filter="integer">
+					<option value="0">JNO</option>
+					<option value="1">JYES</option>
+				</field>
+			</fieldset>
+		</fields>
+	</config>
+</extension>

@@ -40,10 +40,10 @@
 		       description="JFIELD_ACCESS_DESC" default="0" filter="uint">
 			<option value="0">JGLOBAL_INHERIT</option>
 		</field>
-		<field name="show_noauth" type="radio"
+		<field name="show_noauth" type="list"
 		       label="COM_SWJPROJECTS_PROJECT_SHOW_NOAUTH"
 		       description="COM_SWJPROJECTS_PROJECT_SHOW_NOAUTH_DESC"
-		       default="0" filter="uint" validate="options" layout="joomla.form.field.radio.switcher">
+		       useglobal="true" default="" filter="string" validate="options">
 			<option value="0">JNO</option>
 			<option value="1">JYES</option>
 		</field>

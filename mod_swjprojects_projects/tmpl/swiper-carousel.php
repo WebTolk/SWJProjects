@@ -13,6 +13,7 @@
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
 
 defined('_JEXEC') or die;
 
@@ -39,7 +40,7 @@ $css = '
 .badge-tpl {background-color:#0D6EFD;}
 ';
 /**
- * @var $wa \Joomla\CMS\WebAsset\WebAssetManager
+ * @var \Joomla\CMS\WebAsset\WebAssetManager $wa
  */
 $wa = $app->getDocument()->getWebAssetManager();
 $wa->addInlineStyle($css);
@@ -50,7 +51,11 @@ $wa->addInlineStyle($css);
  *       or include swiper.js from CDN or other way you want
  */
 
-$wa->useScript('swiper-bundle')->useStyle('swiper-bundle');
+foreach (['script', 'style'] as $type) {
+    if ($wa->assetExists($type, 'swiper-bundle')) {
+        $wa->useAsset($type, 'swiper-bundle');
+    }
+}
 
 $unique = 'mod_swjprojects_projects_' . $module->id;
 
@@ -142,17 +147,7 @@ $unique = 'mod_swjprojects_projects_' . $module->id;
                                     <?php endif; ?>
                             </div>
                             <footer class="card-footer btn-group bg-white border-0 d-flex">
-                                    <?php if (($item->download_type === 'paid' && $item->payment->get('link'))) : ?>
-                                        <a href="<?php echo $item->payment->get('link'); ?>"
-                                           class="btn btn-success" data-btn-download>
-                                            <?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
-                                        </a>
-                                    <?php elseif ($item->download_type === 'free') : ?>
-                                        <a href="<?php echo $item->download; ?>" class="btn btn-dark"
-                                           target="_blank" data-btn-download>
-                                            <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                                        </a>
-                                    <?php endif; ?>
+                                    <?php echo LayoutHelper::render('components.swjprojects.project.urls.downloadorbuy', ['item' => $item, 'compact' => true]); ?>
                                     <a href="<?php echo $item->link; ?>" class="btn btn-primary text-white">
                                         <?php echo Text::_('COM_SWJPROJECTS_MORE'); ?>
                                     </a>
@@ -217,6 +212,10 @@ $unique = 'mod_swjprojects_projects_' . $module->id;
     }
 
     function loadWTJSwiper<?php echo $unique;?>() {
+        if (typeof Swiper === 'undefined') {
+            return;
+        }
+
         const swiper<?php echo $unique;?> = new Swiper('.<?php echo $unique;?>', swiper_options<?php echo $unique;?>);
     }
 

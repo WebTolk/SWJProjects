@@ -15,45 +15,39 @@ defined('_JEXEC') or die;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 
-extract($displayData);
-
 /**
- * Layout variables
- * -----------------
- *
- * @var  string $item SW JProject project
- *
+ * @var array  $displayData
+ * @var object $item Project or visible version.
  */
-$link         = '';
-$title        = '';
-$link_attribs = [];
+$item     = $displayData['item'];
+$compact  = !empty($displayData['compact']);
+$download = !empty($item->can_download) || $item->download_type === 'free';
 
-if (!empty($item->can_download)) {
-    $link         = $item->download;
-    $title        = '<i class="fas fa-download"></i> ' . Text::_('COM_SWJPROJECTS_DOWNLOAD');
-    $link_attribs = [
-        'class'             => 'btn btn-success me-2 mb-2',
-        'data-btn-download' => true,
-        'target'            => '_blank',
-    ];
-} elseif (($item->download_type === 'paid' && $item->payment->get('link'))) {
-    $link         = $item->payment->get('link');
-    $title        = '<i class="fas fa-shopping-basket"></i>' . Text::_('COM_SWJPROJECTS_BUY');
-    $link_attribs = [
-        'class'             => 'btn btn-success me-2 mb-2',
-        'data-btn-download' => true,
-        'target'            => '_blank',
-    ];
-} elseif ($item->download_type === 'free') {
-    $link         = $item->download;
-    $title        = '<i class="fas fa-download"></i> ' . Text::_('COM_SWJPROJECTS_DOWNLOAD');
-    $link_attribs = [
-        'class'             => 'btn btn-success me-2 mb-2',
-        'data-btn-download' => true,
-        'target'            => '_blank',
-    ];
+if ($download) {
+    $link  = $item->download;
+    $title = Text::_('COM_SWJPROJECTS_DOWNLOAD');
+    $icon  = 'fa-download';
+    $class = $displayData['downloadClass'] ?? 'btn btn-dark';
+} elseif ($item->download_type === 'paid' && $item->payment->get('link')) {
+    $link  = $item->payment->get('link');
+    $title = Text::_('COM_SWJPROJECTS_BUY');
+    $icon  = 'fa-shopping-basket';
+    $class = 'btn btn-success';
+} else {
+    return;
 }
 
-if ($link !== '') {
-    echo HTMLHelper::link($link, $title, $link_attribs);
+$attributes = [
+    'class'             => $compact ? $class : 'btn btn-success me-2 mb-2',
+    'data-btn-download' => true,
+];
+
+if (empty($item->download_login) && ($download || !$compact)) {
+    $attributes['target'] = '_blank';
 }
+
+if (!$compact) {
+    $title = '<i class="fas ' . $icon . '"></i> ' . $title;
+}
+
+echo HTMLHelper::link(htmlspecialchars($link, ENT_QUOTES, 'UTF-8', false), $title, $attributes);

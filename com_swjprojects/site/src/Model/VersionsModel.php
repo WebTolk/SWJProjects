@@ -25,6 +25,7 @@ use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
+use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
@@ -229,6 +230,7 @@ class VersionsModel extends ListModel
         $query->select([
             't_p.title as project_title',
             't_p.introtext as project_introtext',
+            't_p.payment as project_payment',
             't_p.language as project_language',
         ])
               ->leftJoin(
@@ -251,7 +253,7 @@ class VersionsModel extends ListModel
                       . ' ON td_v.id = v.id AND ' . $db->quoteName('td_v.language') . ' = ' . $db->quote($default)
                   );
 
-            $query->select(['td_p.title as default_project_title'])
+            $query->select(['td_p.title as default_project_title', 'td_p.payment as default_project_payment'])
                   ->leftJoin(
                       $db->quoteName('#__swjprojects_translate_projects', 'td_p')
                       . ' ON td_p.id = p.id AND ' . $db->quoteName('td_p.language') . ' = ' . $db->quote($default)
@@ -321,6 +323,11 @@ class VersionsModel extends ListModel
                         : $item->category_title;
                 }
 
+                $item->payment = new Registry($item->project_payment);
+                if ($item->download_type === 'paid' && !$item->payment->get('link') && !empty($item->default_project_payment)) {
+                    $item->payment->set('link', (new Registry($item->default_project_payment))->get('link'));
+                }
+
                 // Set link
                 $downloadKey        = $item->download_type === 'paid' ? KeysHelper::getUserProjectKey(
                     (int) $item->project_id
@@ -380,7 +387,7 @@ class VersionsModel extends ListModel
                 $item->project->title     = (!empty($item->project_title)) ? $item->project_title : $item->project_alias;
                 $item->project->alias     = $item->project_alias;
                 $item->project->elemet    = $item->project_element;
-                $item->project->introtext = nl2br($item->project_introtext);
+                $item->project->introtext = nl2br($item->project_introtext ?? '');
                 $item->project->slug      = $item->pslug;
                 $item->project->link      = Route::_(RouteHelper::getProjectRoute($item->pslug, $item->cslug));
                 $item->project->versions  = Route::_(RouteHelper::getVersionsRoute($item->pslug, $item->cslug));
@@ -472,22 +479,7 @@ class VersionsModel extends ListModel
                           );
                 }
 
-                // Join over versions for last version
-                $subQuery = $db->getQuery(true)
-                               ->select(
-                                   ['CONCAT(lv.id, ":", lv.alias, "|", CASE WHEN lv.hotfix != 0 THEN CONCAT(lv.major, ".", lv.minor, ".", lv.patch,".", lv.hotfix) ELSE CONCAT(lv.major, ".", lv.minor, ".", lv.patch) END)']
-                               )
-                               ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-                               ->where('lv.project_id = p.id')
-                               ->where('lv.state = 1')
-                               ->where($db->quoteName('lv.tag') . ' = ' . $db->quote('stable'))
-                               ->order($db->escape('lv.major') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.minor') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.hotfix') . ' ' . $db->escape('desc'))
-                               ->setLimit(1);
-                ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
-                $query->select('(' . $subQuery->__toString() . ') as last_version');
+                VersionResolver::selectLatestVersion($db, $query);
 
                 // Count over versions for download counter
                 $subQuerySumDownloads = $db->getQuery(true);
@@ -553,7 +545,7 @@ class VersionsModel extends ListModel
                 }
 
                 // Set introtext
-                $data->introtext = nl2br($data->introtext);
+                $data->introtext = nl2br($data->introtext ?? '');
 
                 // Set payment
                 $data->payment = new Registry($data->payment);
@@ -582,15 +574,11 @@ class VersionsModel extends ListModel
                 );
 
                 // Set link
-                $downloadKey         = $data->download_type === 'paid' ? KeysHelper::getUserProjectKey(
-                    (int) $data->id
-                ) : null;
-                $data->can_download  = $downloadKey !== null;
                 $data->slug          = $data->id . ':' . $data->alias;
                 $data->cslug         = ($data->category) ? $data->category->slug : $data->catid;
                 $data->link          = Route::_(RouteHelper::getProjectRoute($data->slug, $data->cslug));
                 $data->versions      = Route::_(RouteHelper::getVersionsRoute($data->slug, $data->cslug));
-                $data->download      = Route::_(RouteHelper::getDownloadRoute(null, $data->id, null, $downloadKey));
+                RouteHelper::setProjectDownload($data, !empty($data->last_version));
                 $data->documentation = (!$data->documentation) ? false :
                     Route::_(RouteHelper::getDocumentationRoute($data->slug, $data->cslug));
                 foreach ($data->urls as $link) {
@@ -604,7 +592,7 @@ class VersionsModel extends ListModel
                 $data->version = false;
                 if (!empty($data->last_version)) {
                     $data->version                                  = new \stdClass();
-                    [$data->version->slug, $data->version->version] = explode('|', $data->last_version, 2);
+                    [$data->version->slug, $data->version->version] = explode('|', $data->last_version, 4);
                     [$data->version->id, $data->version->alias]     = explode(':', $data->version->slug, 2);
                     $data->version->link                            = Route::_(
                         RouteHelper::getVersionRoute(

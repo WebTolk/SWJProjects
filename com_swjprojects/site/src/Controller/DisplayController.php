@@ -146,7 +146,10 @@ class DisplayController extends BaseController
 
             // Joomla's view cache hashes registered input values. Supply this one from
             // the identity, keeping every partition in the component's purgeable group.
-            $scope = hash('sha256', serialize([(int) $user->id, $groups, $levels, $this->app->getLanguage()->getTag()]));
+            $scope = hash('sha256', serialize([
+                (int) $user->id, $groups, $levels, $this->app->getLanguage()->getTag(),
+                $view === 'projects' && $user->guest && ViewAccess::showGuestTeasersByDefault(),
+            ]));
             $this->app->getInput()->set('swjprojects_cache_scope', $scope);
             $cachable  = true;
             $urlparams = [

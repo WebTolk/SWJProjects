@@ -14,12 +14,51 @@ namespace Joomla\Component\SWJProjects\Site\Helper;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Application\CMSWebApplicationInterface;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Helper\RouteHelper as CMSRouteHelper;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 
 use function defined;
 
 class RouteHelper extends CMSRouteHelper
 {
+    /** Return to the visible project after Joomla handles login or registration. */
+    public static function getProjectLoginLink(string $slug, string $category): string
+    {
+        $app  = Factory::getApplication();
+        $menu = $app instanceof CMSWebApplicationInterface ? $app->getMenu()->getActive() : null;
+        $link = new Uri(Route::_('index.php?option=com_users&view=login' . ($menu ? '&Itemid=' . $menu->id : ''), false));
+        $link->setVar('return', base64_encode(self::getProjectRoute($slug, $category)));
+
+        return $link->toString();
+    }
+
+    /** Keep the existing element and numeric download routes for their respective views. */
+    public static function setProjectDownload(object $project, bool $hasVersion, bool $byElement = false): void
+    {
+        $key                     = $project->download_type === 'paid' ? KeysHelper::getUserProjectKey((int) $project->id) : null;
+        $project->can_download   = $key !== null;
+        $project->download_login = VersionResolver::shouldPromptGuestLogin(
+            $project->download_type,
+            $hasVersion,
+            !empty($project->has_restricted_release)
+        );
+        unset($project->has_restricted_release);
+
+        if ($project->download_login) {
+            $project->download = self::getProjectLoginLink($project->slug, $project->cslug);
+
+            return;
+        }
+
+        $project->download = Route::_($byElement
+            ? self::getDownloadRoute(null, null, $project->element, $key)
+            : self::getDownloadRoute(null, $project->id, null, $key));
+    }
+
     /**
      * Fetches jupdate route.
      *
@@ -223,8 +262,8 @@ class RouteHelper extends CMSRouteHelper
     /**
      * Fetches project route.
      *
-     * @param   int  $id     The id of the project.
-     * @param   int  $catid  The id of the category.
+     * @param   int|string|null  $id     Project ID or slug.
+     * @param   int|string|null  $catid  Category ID or slug.
      *
      * @return  string  Project view link.
      *

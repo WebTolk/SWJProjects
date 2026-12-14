@@ -20,11 +20,9 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Router\Route;
-use Joomla\CMS\Uri\Uri;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
-use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
@@ -194,6 +192,7 @@ class ProjectsModel extends ListModel
         $id .= ':' . $this->getState('category.id');
         $id .= ':' . serialize($this->getState('filter.published'));
         $id .= ':' . (int) $this->getState('list.show_noauth', false);
+        $id .= ':' . (int) ViewAccess::showGuestTeasersByDefault();
 
         return parent::getStoreId($id);
     }
@@ -218,7 +217,8 @@ class ProjectsModel extends ListModel
         // Keep full project data and related records out of the teaser rows.
         $details = 'p';
         if ($showTeasers) {
-            $details = 'details';
+            $details       = 'details';
+            $teaserEnabled = ViewAccess::showGuestTeasersByDefault() ? 'p.show_noauth IN (-1, 1)' : 'p.show_noauth = 1';
             $query->leftJoin(
                 $db->quoteName($projects, $details) . ' ON details.id = p.id AND '
                 . ViewAccess::condition($db, $query, 'p.access')
@@ -228,7 +228,7 @@ class ProjectsModel extends ListModel
                     ['teaser_id', 'teaser_alias', 'teaser_catid', 'teaser_category_alias']
                 ))
                 ->select('CASE WHEN details.id IS NULL THEN 1 ELSE 0 END AS is_teaser')
-                ->where('(details.id IS NOT NULL OR (p.show_noauth = 1 AND p.state = 1 AND '
+                ->where('(details.id IS NOT NULL OR (' . $teaserEnabled . ' AND p.state = 1 AND '
                     . ViewAccess::publishedCategoryCondition($db, 'c') . '))');
         } else {
             ViewAccess::restrict($db, $query, ['p.access']);
@@ -258,24 +258,7 @@ class ProjectsModel extends ListModel
                   );
         }
 
-        // Join over versions for last version
-        $subQuery = $db->createQuery();
-        $version  = $subQuery->concatenate(['lv.major', 'lv.minor', 'lv.patch'], '.');
-        $hotfix   = 'CASE WHEN lv.hotfix != 0 THEN ' . $subQuery->concatenate([$db->quote('.'), 'lv.hotfix'])
-            . ' ELSE ' . $db->quote('') . ' END';
-        $stage = 'CASE WHEN lv.tag != ' . $db->quote('dev') . ' AND lv.stage != 0 THEN '
-            . $subQuery->concatenate([$db->quote(''), 'lv.stage']) . ' ELSE ' . $db->quote('') . ' END';
-        $tag = 'CASE WHEN lv.tag != ' . $db->quote('stable') . ' THEN '
-            . $subQuery->concatenate([$db->quote(' '), 'lv.tag', $stage]) . ' ELSE ' . $db->quote('') . ' END';
-        $subQuery->select($subQuery->concatenate(['lv.id', $db->quote(':'), 'lv.alias', $db->quote('|'),
-            $version, $hotfix, $tag, $db->quote('|'), 'lv.tag', $db->quote('|'), 'lv.stage']))
-            ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-            ->where('lv.project_id = ' . $db->quoteName($details . '.id'))
-            ->where($db->quoteName('lv.state') . ' = ' . $db->quote(1));
-        VersionResolver::applyLatestVersionSelection($subQuery, $db, 'lv');
-        $subQuery->setLimit(1);
-        ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
-        $query->select('(' . $subQuery->__toString() . ') as last_version');
+        VersionResolver::selectLatestVersion($db, $query, $details);
 
         // Count over versions for download counter
         $subQuerySumDownloads = $db->getQuery(true);
@@ -377,24 +360,16 @@ class ProjectsModel extends ListModel
                     )
                 )
             ) : [];
-            $login = null;
             foreach ($items as &$item) {
                 if (!empty($item->is_teaser)) {
-                    if ($login === null) {
-                        $menu  = Factory::getApplication()->getMenu()->getActive();
-                        $login = Route::_('index.php?option=com_users&view=login' . ($menu ? '&Itemid=' . $menu->id : ''), false);
-                    }
-
-                    $link = new Uri($login);
-                    $link->setVar('return', base64_encode(RouteHelper::getProjectRoute(
-                        $item->teaser_id . ':' . $item->teaser_alias,
-                        $item->teaser_catid . ':' . $item->teaser_category_alias
-                    )));
                     $item = (object) [
                         'is_teaser' => true,
                         'title'     => $item->title ?: ($item->default_title ?? ''),
                         'introtext' => $item->introtext,
-                        'link'      => $link->toString(),
+                        'link'      => RouteHelper::getProjectLoginLink(
+                            $item->teaser_id . ':' . $item->teaser_alias,
+                            $item->teaser_catid . ':' . $item->teaser_category_alias
+                        ),
                     ];
                     continue;
                 }
@@ -456,17 +431,11 @@ class ProjectsModel extends ListModel
                 );
 
                 // Set link
-                $downloadKey         = $item->download_type === 'paid' ? KeysHelper::getUserProjectKey(
-                    (int) $item->id
-                ) : null;
-                $item->can_download  = $downloadKey !== null;
                 $item->slug          = $item->id . ':' . $item->alias;
                 $item->cslug         = ($item->category) ? $item->category->slug : $item->catid;
                 $item->link          = Route::_(RouteHelper::getProjectRoute($item->slug, $item->cslug));
                 $item->versions      = Route::_(RouteHelper::getVersionsRoute($item->slug, $item->cslug));
-                $item->download      = Route::_(
-                    RouteHelper::getDownloadRoute(null, null, $item->element, $downloadKey)
-                );
+                RouteHelper::setProjectDownload($item, !empty($item->last_version), true);
                 $item->documentation = (!$item->documentation) ? false :
                     Route::_(RouteHelper::getDocumentationRoute($item->slug, $item->cslug));
                 foreach ($item->urls as $link) {

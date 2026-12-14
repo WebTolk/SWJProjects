@@ -8,7 +8,7 @@
             <option value="0">JUNPUBLISHED</option>
             <option value="-2">JTRASHED</option>
         </field>
-        <field name="project"
+        <field name="project_id"
                type="projects"
                layout="joomla.form.field.list-fancy-select"
                onchange="this.form.submit();">

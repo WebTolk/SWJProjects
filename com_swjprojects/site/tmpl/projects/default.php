@@ -165,29 +165,7 @@ $title = ($this->category->id > 1) ? $this->category->title
                                         // Get content from plugins
                                         echo $item->event->beforeProjectButtons;
                                 ?>
-                                <?php
-                                if (!empty($item->can_download)) : ?>
-                                    <a href="<?php
-                                        echo $item->download; ?>" class="btn btn-dark" data-btn-download target="_blank">
-                                        <?php
-                                                    echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                                    </a>
-                                <?php elseif (($item->download_type === 'paid' && $item->payment->get('link'))) : ?>
-                                    <a href="<?php
-                                    echo $item->payment->get('link'); ?>"
-                                       class="btn btn-success" data-btn-download>
-                                        <?php
-                                                            echo Text::_('COM_SWJPROJECTS_BUY'); ?>
-                                    </a>
-                                <?php elseif ($item->download_type === 'free') : ?>
-                                    <a href="<?php
-                                    echo $item->download; ?>" class="btn btn-dark"
-                                       target="_blank" data-btn-download>
-                                        <?php
-                                                            echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                                    </a>
-                                    <?php
-                                endif; ?>
+                                <?php echo LayoutHelper::render('components.swjprojects.project.urls.downloadorbuy', ['item' => $item, 'compact' => true]); ?>
                                 <a href="<?php
                                 echo $item->link; ?>" class="btn btn-primary text-white">
                                     <?php

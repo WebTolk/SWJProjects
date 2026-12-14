@@ -12,6 +12,8 @@
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Application\CMSWebApplicationInterface;
+use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
@@ -35,10 +37,13 @@ extract($displayData);
  *
  */
 
+$app = Factory::getApplication();
+if ($app instanceof CMSWebApplicationInterface) {
+    $app->getDocument()->getWebAssetManager()->usePreset('dragula');
+}
+
 HTMLHelper::stylesheet('com_swjprojects/field-images.min.css', ['version' => 'auto', 'relative' => true]);
-HTMLHelper::stylesheet('com_swjprojects/dragula.min.css', ['version' => 'auto', 'relative' => true]);
 HTMLHelper::script('com_swjprojects/popup.min.js', ['version' => 'auto', 'relative' => true]);
-HTMLHelper::script('com_swjprojects/dragula.min.js', ['version' => 'auto', 'relative' => true]);
 HTMLHelper::script('com_swjprojects/field-images.min.js', ['version' => 'auto', 'relative' => true]);
 
 $loading = str_replace('//', '/', Uri::root(true) . '/media/com_swjprojects/images/ajax-loader.gif');

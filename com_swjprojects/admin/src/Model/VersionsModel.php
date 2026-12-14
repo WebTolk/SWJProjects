@@ -46,7 +46,7 @@ class VersionsModel extends ListModel
                 'version',
                 'tag', 'v.tag', 'v.stability',
                 'downloads', 'v.downloads',
-                'project', 'project_id', 'v.project_id', 'p.id',
+                'project_id', 'v.project_id', 'p.id',
                 'project_title', 'pl.title',
                 'element', 'p.element',
             ];
@@ -108,8 +108,8 @@ class VersionsModel extends ListModel
         $this->setState('filter.published', $published);
 
         // Set project filter state
-        $project = $this->getUserStateFromRequest($this->context . '.filter.project', 'filter_project', '');
-        $this->setState('filter.project', $project);
+        $project = $this->getUserStateFromRequest($this->context . '.filter.project_id', 'filter_project_id', '');
+        $this->setState('filter.project_id', $project);
 
         // Set tag filter state
         $tag = $this->getUserStateFromRequest($this->context . '.filter.tag', 'filter_tag', '');
@@ -135,7 +135,7 @@ class VersionsModel extends ListModel
     {
         $id .= ':' . $this->getState('filter.search');
         $id .= ':' . $this->getState('filter.published');
-        $id .= ':' . $this->getState('filter.project');
+        $id .= ':' . $this->getState('filter.project_id');
         $id .= ':' . $this->getState('filter.tag');
 
         return parent::getStoreId($id);
@@ -174,7 +174,7 @@ class VersionsModel extends ListModel
         }
 
         // Filter by project state
-        $project = $this->getState('filter.project');
+        $project = $this->getState('filter.project_id');
         if (is_numeric($project)) {
             $query->where('v.project_id = ' . (int) $project);
         }
@@ -182,7 +182,7 @@ class VersionsModel extends ListModel
         // Filter by tag state
         $tag = $this->getState('filter.tag');
         if (!empty($tag)) {
-            $query->where('v.tag = ' . $tag);
+            $query->where($db->quoteName('v.tag') . ' = :tag')->bind(':tag', $tag);
         }
 
         // Filter by search

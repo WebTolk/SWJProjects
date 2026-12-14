@@ -67,6 +67,7 @@
 	</media>
 	<layouts destination="components/swjprojects" folder="layouts">
 		<folder>changelog</folder>
+		<folder>dashboard</folder>
 		<folder>field</folder>
 		<folder>project</folder>
 		<folder>toolbar</folder>

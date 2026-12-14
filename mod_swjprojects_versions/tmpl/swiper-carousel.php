@@ -15,6 +15,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
 
 /**
  * You can use these variables here
@@ -48,7 +49,11 @@ $wa->addInlineStyle($css);
  * @link          https://web-tolk.ru
  *       or include swiper.js from CDN or other way you want
  */
-$wa->useScript('swiper-bundle')->useStyle('swiper-bundle');
+foreach (['script', 'style'] as $type) {
+    if ($wa->assetExists($type, 'swiper-bundle')) {
+        $wa->useAsset($type, 'swiper-bundle');
+    }
+}
 
 $unique = 'mod_swjprojects_header_' . $module->id;
 
@@ -92,17 +97,7 @@ $unique = 'mod_swjprojects_header_' . $module->id;
                     </ul>
                 </div>
                 <footer class="card-footer bg-white border-0">
-                    <?php if ($item->download_type === 'paid') : ?>
-                        <a href="<?php echo $item->project->link; ?>"
-                           class="btn btn-success" data-btn-download>
-                            <?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
-                        </a>
-                    <?php elseif ($item->download_type === 'free') : ?>
-                        <a href="<?php echo $item->download; ?>" target="_blank"
-                           class="btn btn-dark" data-btn-download>
-                            <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
-                        </a>
-                    <?php endif; ?>
+                    <?php echo LayoutHelper::render('components.swjprojects.project.urls.downloadorbuy', ['item' => $item, 'compact' => true]); ?>
                 </footer>
             </div>
         </article>
@@ -164,6 +159,10 @@ $unique = 'mod_swjprojects_header_' . $module->id;
     }
 
     function loadWTJSwiper<?php echo $unique;?>() {
+        if (typeof Swiper === 'undefined') {
+            return;
+        }
+
         const swiper<?php echo $unique;?> = new Swiper('.<?php echo $unique;?>', swiper_options<?php echo $unique;?>);
     }
 
