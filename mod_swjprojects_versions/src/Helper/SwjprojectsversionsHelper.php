@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -13,6 +14,7 @@ namespace Joomla\Module\Swjprojectsversions\Site\Helper;
 
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
+
 use function defined;
 
 defined('_JEXEC') or die;
@@ -24,36 +26,34 @@ defined('_JEXEC') or die;
  */
 class SwjprojectsversionsHelper
 {
-	public function getVersions($params, $app):array
-	{
+    public function getVersions($params, $app): array
+    {
 
-		$model = $app->bootComponent('com_swjprojects')
-			->getMVCFactory()
-			->createModel('Versions', 'Site', ['ignore_request' => true]);
+        $model = $app->bootComponent('com_swjprojects')
+            ->getMVCFactory()
+            ->createModel('Versions', 'Site', ['ignore_request' => true]);
 
-		$model->setState('params', Factory::getApplication()->getParams());
-		$model->setState('filter.published', 1);
-		$model->setState('list.limit', $params->get('limit', 5));
+        $model->setState('params', Factory::getApplication()->getParams());
+        $model->setState('filter.published', 1);
+        $model->setState('project.id', (int) $params->get('project', 0));
+        $model->setState('list.limit', $params->get('limit', 5));
 
-		$ordering = $params->get('ordering');
+        $ordering = $params->get('ordering', 'v.date');
 
-		if ($ordering === 'rand()')
-		{
-			$model->setState('list.ordering', Factory::getContainer()->get(DatabaseInterface::class)->getQuery(true)->Rand());
-		}
-		else
-		{
-			$direction = $params->get('direction', 1) ? 'DESC' : 'ASC';
-			$model->setState('list.direction', $direction);
-			$model->setState('list.ordering', $ordering);
-		}
+        if ($ordering === 'rand()') {
+            $model->setState('list.ordering', Factory::getContainer()->get(DatabaseInterface::class)->getQuery(true)->Rand());
+        } else {
+            $direction = $params->get('direction', 1) ? 'DESC' : 'ASC';
+            $model->setState('list.direction', $direction);
+            $model->setState('list.ordering', $ordering);
+        }
 
-		// Load language
-		$app->getLanguage()->load('com_swjprojects', JPATH_SITE);
+        // Load language
+        $app->getLanguage()->load('com_swjprojects', JPATH_SITE);
 
-		// Get items
-		$items = $model->getItems();
+        // Get items
+        $items = $model->getItems();
 
-		return $items;
-	}
+        return $items;
+    }
 }

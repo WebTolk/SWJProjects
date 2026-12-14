@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -32,9 +33,8 @@ extract($displayData);
 
 $new = (isset($new)) ? $new : true;
 $id  = (isset($id)) ? ' id="' . $id . '"' : '';
-if (!empty($order))
-{
-	$class = (isset($class)) ? $class . ' ' . 'swjprojects_toolbar_order' : 'swjprojects_toolbar_order';
+if (!empty($order)) {
+    $class = (isset($class)) ? $class . ' ' . 'swjprojects_toolbar_order' : 'swjprojects_toolbar_order';
 }
 $class = (!empty($class)) ? ' class="' . $class . '"' : '';
 $text  = Text::_($text);
@@ -46,13 +46,13 @@ Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineStyle('
 ');
 ?>
 <joomla-toolbar-button <?php echo $id . $class . $order; ?>>
-	<a href="<?php echo $link; ?>" class="btn btn-small"<?php echo ($new) ? ' target="_blank"' : ''; ?>
-	   title="<?php echo htmlspecialchars($text); ?>">
-		<span aria-hidden="true" class="icon-<?php echo $icon; ?>"></span>
-		<?php echo Text::_($text); ?>
-	</a>
-	<?php if ($order): ?>
-		<script>
+    <a href="<?php echo $link; ?>" class="btn btn-small"<?php echo ($new) ? ' target="_blank"' : ''; ?>
+       title="<?php echo htmlspecialchars($text); ?>">
+        <span aria-hidden="true" class="icon-<?php echo $icon; ?>"></span>
+        <?php echo Text::_($text); ?>
+    </a>
+    <?php if ($order) : ?>
+        <script>
             document.addEventListener('DOMContentLoaded', function () {
                 let button = document.querySelector('#toolbar a[href="<?php echo $link;?>"]');
                 if (button) {
@@ -61,6 +61,6 @@ Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineStyle('
                     first.style.marginInlineStart = '0';
                 }
             });
-		</script>
-	<?php endif; ?>
+        </script>
+    <?php endif; ?>
 </joomla-toolbar-button>

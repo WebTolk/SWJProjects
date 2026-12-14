@@ -3,12 +3,12 @@
 	<name>PKG_SWJPROJECTS</name>
 	<packagename>swjprojects</packagename>
 	<author>Sergey Tolkachyov</author>
-	<creationDate>25.07.2026</creationDate>
+	<creationDate>12.12.2026</creationDate>
 	<copyright>Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.</copyright>
 	<license>https://www.gnu.org/copyleft/gpl.html GNU/GPL</license>
 	<authorUrl>https://web-tolk.ru</authorUrl>
 	<authorEmail>info@web-tolk.ru</authorEmail>
-	<version>2.7.1</version>
+	<version>2.8.0</version>
 	<description>PKG_SWJPROJECTS_DESC</description>
 	<scriptfile>script.php</scriptfile>
 	<languages folder="language">
@@ -17,6 +17,10 @@
 	</languages>
 	<files>
 		<folder type="component" id="com_swjprojects">com_swjprojects</folder>
+		<folder type="module" id="mod_swjprojects_stats" client="administrator">mod_swjprojects_stats</folder>
+		<folder type="module" id="mod_swjprojects_top_hits" client="administrator">mod_swjprojects_top_hits</folder>
+		<folder type="module" id="mod_swjprojects_top_projects" client="administrator">mod_swjprojects_top_projects</folder>
+		<folder type="module" id="mod_swjprojects_top_versions" client="administrator">mod_swjprojects_top_versions</folder>
 		<folder type="module" id="mod_swjprojects_projects" client="site">mod_swjprojects_projects</folder>
 		<folder type="module" id="mod_swjprojects_versions" client="site">mod_swjprojects_versions</folder>
 		<folder type="module" id="mod_swjprojects_categories" client="site">mod_swjprojects_categories</folder>
@@ -28,6 +32,7 @@
 		<folder type="plugin" group="actionlog" method="upgrade" id="swjprojects">plg_actionlog_swjprojects</folder>
 		<folder type="plugin" group="swjprojects" method="upgrade" id="joomlaserverscheme">plg_swjprojects_joomlaserverscheme</folder>
 		<folder type="plugin" group="schemaorg" method="upgrade" id="softwareapplicationswjprojects">plg_schemaorg_softwareapplicationswjprojects</folder>
+		<folder type="plugin" group="console" method="upgrade" id="swjprojects">plg_console_swjprojects</folder>
 	</files>
 	<updateservers>
 		<server type="extension" priority="1" name="WebTolk - SW JProjects">

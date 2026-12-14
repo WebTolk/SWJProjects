@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -15,22 +16,35 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Table\Table;
 use Joomla\Database\DatabaseDriver;
+
 use function defined;
 
 class KeysTable extends Table
 {
-	/**
-	 * Constructor.
-	 *
-	 * @param   DatabaseDriver &$db  Database connector object
-	 *
-	 * @since  1.3.0
-	 */
-	function __construct(&$db)
-	{
-		parent::__construct('#__swjprojects_keys', 'id', $db);
+    /**
+     * Constructor.
+     *
+     * @param   DatabaseDriver &$db  Database connector object
+     *
+     * @since  1.3.0
+     */
+    public function __construct(&$db)
+    {
+        parent::__construct('#__swjprojects_keys', 'id', $db);
 
-		// Set the alias since the column is called state
-		$this->setColumnAlias('published', 'state');
-	}
+        // Set the alias since the column is called state
+        $this->setColumnAlias('published', 'state');
+    }
+
+    public function store($updateNulls = true)
+    {
+        // An empty Joomla calendar or a legacy null date means an open bound.
+        foreach (['date_start', 'date_end'] as $column) {
+            if (in_array($this->$column, ['', '0000-00-00 00:00:00', '1000-01-01 00:00:00'], true)) {
+                $this->$column = null;
+            }
+        }
+
+        return parent::store($updateNulls);
+    }
 }

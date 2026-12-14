@@ -2,7 +2,7 @@
 
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright  Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -50,7 +50,6 @@ if (!empty($exclude_buttons) && !empty($include_buttons)) {
 }
 
 foreach ($buttons as $button_name => $flag) {
-
     if (in_array($button_name, $exclude_buttons)) {
         $buttons[$button_name] = false;
     }
@@ -59,11 +58,9 @@ foreach ($buttons as $button_name => $flag) {
         if (in_array($button_name, $include_buttons)) {
             $buttons[$button_name] = true;
         } else {
-
             $buttons[$button_name] = false;
         }
     }
-
 }
 
 if ($buttons['projectlink']) {
@@ -93,7 +90,7 @@ foreach ($linkTypes as $type) {
 }
 
 $link_attribs = [
-    'class' => 'btn btn-outline-secondary me-2 mb-2'
+    'class' => 'btn btn-outline-secondary me-2 mb-2',
 ];
 
 if ($urls = ProjectLinksHelper::normalizeLinks($item->urls)) {

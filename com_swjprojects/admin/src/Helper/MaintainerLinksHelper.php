@@ -2,7 +2,7 @@
 
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright  Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -31,211 +31,211 @@ use const JSON_ERROR_NONE;
 
 class MaintainerLinksHelper
 {
-	/**
-	 * Component parameter name for shared link type descriptors.
-	 *
-	 * @since  2.7.0
-	 */
-	public const PARAM_LINK_TYPES = 'link_types';
+    /**
+     * Component parameter name for shared link type descriptors.
+     *
+     * @since  2.7.0
+     */
+    public const PARAM_LINK_TYPES = 'link_types';
 
-	/**
-	 * Default shared link types.
-	 *
-	 * @return  array
-	 *
-	 * @since  2.7.0
-	 */
-	public static function getDefaultTypes(): array
-	{
-		return [
-			[
-				'code'       => 'demo',
-				'title'      => 'COM_SWJPROJECTS_URLS_DEMO',
-				'value_type' => 'url',
-				'icon_class' => 'fas fa-external-link-alt',
-			],
-			[
-				'code'       => 'support',
-				'title'      => 'COM_SWJPROJECTS_URLS_SUPPORT',
-				'value_type' => 'url',
-				'icon_class' => 'fas fa-info-circle',
-			],
-			[
-				'code'       => 'github',
-				'title'      => 'COM_SWJPROJECTS_URLS_GITHUB',
-				'value_type' => 'url',
-				'icon_class' => 'fab fa-github-square',
-			],
-			[
-				'code'       => 'jed',
-				'title'      => 'COM_SWJPROJECTS_URLS_JED',
-				'value_type' => 'url',
-				'icon_class' => 'fab fa-joomla',
-			],
-			[
-				'code'       => 'donate',
-				'title'      => 'COM_SWJPROJECTS_URLS_DONATE',
-				'value_type' => 'url',
-				'icon_class' => 'fas fa-donate',
-			],
-			[
-				'code'       => 'documentation',
-				'title'      => 'COM_SWJPROJECTS_URLS_DOCUMENTATION',
-				'value_type' => 'url',
-				'icon_class' => 'fas fa-file-alt',
-			],
-		];
-	}
+    /**
+     * Default shared link types.
+     *
+     * @return  array
+     *
+     * @since  2.7.0
+     */
+    public static function getDefaultTypes(): array
+    {
+        return [
+            [
+                'code'       => 'demo',
+                'title'      => 'COM_SWJPROJECTS_URLS_DEMO',
+                'value_type' => 'url',
+                'icon_class' => 'fas fa-external-link-alt',
+            ],
+            [
+                'code'       => 'support',
+                'title'      => 'COM_SWJPROJECTS_URLS_SUPPORT',
+                'value_type' => 'url',
+                'icon_class' => 'fas fa-info-circle',
+            ],
+            [
+                'code'       => 'github',
+                'title'      => 'COM_SWJPROJECTS_URLS_GITHUB',
+                'value_type' => 'url',
+                'icon_class' => 'fab fa-github-square',
+            ],
+            [
+                'code'       => 'jed',
+                'title'      => 'COM_SWJPROJECTS_URLS_JED',
+                'value_type' => 'url',
+                'icon_class' => 'fab fa-joomla',
+            ],
+            [
+                'code'       => 'donate',
+                'title'      => 'COM_SWJPROJECTS_URLS_DONATE',
+                'value_type' => 'url',
+                'icon_class' => 'fas fa-donate',
+            ],
+            [
+                'code'       => 'documentation',
+                'title'      => 'COM_SWJPROJECTS_URLS_DOCUMENTATION',
+                'value_type' => 'url',
+                'icon_class' => 'fas fa-file-alt',
+            ],
+        ];
+    }
 
-	/**
-	 * Get normalized component-level shared link types.
-	 *
-	 * @param   Registry|null  $params  Component params.
-	 *
-	 * @return  array
-	 *
-	 * @since  2.7.0
-	 */
-	public static function getTypes(?Registry $params = null): array
-	{
-		$params = $params ?: ComponentHelper::getParams('com_swjprojects');
-		$types = self::normalizeTypes($params->get(self::PARAM_LINK_TYPES, []));
+    /**
+     * Get normalized component-level shared link types.
+     *
+     * @param   Registry|null  $params  Component params.
+     *
+     * @return  array
+     *
+     * @since  2.7.0
+     */
+    public static function getTypes(?Registry $params = null): array
+    {
+        $params = $params ?: ComponentHelper::getParams('com_swjprojects');
+        $types  = self::normalizeTypes($params->get(self::PARAM_LINK_TYPES, []));
 
-		return $types ?: self::normalizeTypes(self::getDefaultTypes());
-	}
+        return $types ?: self::normalizeTypes(self::getDefaultTypes());
+    }
 
-	/**
-	 * Normalize raw subform data into code-keyed link types.
-	 *
-	 * @param   mixed  $types  Raw types.
-	 *
-	 * @return  array
-	 *
-	 * @since  2.6.2
-	 */
-	public static function normalizeTypes($types): array
-	{
-		$types = self::toArray($types);
+    /**
+     * Normalize raw subform data into code-keyed link types.
+     *
+     * @param   mixed  $types  Raw types.
+     *
+     * @return  array
+     *
+     * @since  2.6.2
+     */
+    public static function normalizeTypes($types): array
+    {
+        $types = self::toArray($types);
 
-		if (!is_array($types)) {
-			return [];
-		}
+        if (!is_array($types)) {
+            return [];
+        }
 
-		$normalized = [];
+        $normalized = [];
 
-		foreach ($types as $type) {
-			if (is_object($type)) {
-				$type = (array) $type;
-			}
+        foreach ($types as $type) {
+            if (is_object($type)) {
+                $type = (array) $type;
+            }
 
-			if (!is_array($type)) {
-				continue;
-			}
+            if (!is_array($type)) {
+                continue;
+            }
 
-			$code = trim((string) ($type['code'] ?? ''));
+            $code = trim((string) ($type['code'] ?? ''));
 
-			if ($code === '') {
-				continue;
-			}
+            if ($code === '') {
+                continue;
+            }
 
-			$code = preg_replace('/[^a-z0-9_-]/', '', strtolower($code));
-			$valueType = trim((string) ($type['value_type'] ?? 'url'));
+            $code      = preg_replace('/[^a-z0-9_-]/', '', strtolower($code));
+            $valueType = trim((string) ($type['value_type'] ?? 'url'));
 
-			if (!in_array($valueType, ['url', 'email'], true)) {
-				$valueType = 'url';
-			}
+            if (!in_array($valueType, ['url', 'email'], true)) {
+                $valueType = 'url';
+            }
 
-			$normalized[$code] = [
-				'code'       => $code,
-				'title'      => self::normalizeTitle($code, $type['title'] ?? ''),
-				'value_type' => $valueType,
-				'icon_class' => trim((string) ($type['icon_class'] ?? '')),
-			];
-		}
+            $normalized[$code] = [
+                'code'       => $code,
+                'title'      => self::normalizeTitle($code, $type['title'] ?? ''),
+                'value_type' => $valueType,
+                'icon_class' => trim((string) ($type['icon_class'] ?? '')),
+            ];
+        }
 
-		return $normalized;
-	}
+        return $normalized;
+    }
 
-	/**
-	 * Convert raw input to an array when possible.
-	 *
-	 * @param   mixed  $value  Raw value.
-	 *
-	 * @return  mixed
-	 *
-	 * @since  2.7.0
-	 */
-	private static function toArray($value)
-	{
-		if ($value instanceof Registry) {
-			return $value->toArray();
-		}
+    /**
+     * Convert raw input to an array when possible.
+     *
+     * @param   mixed  $value  Raw value.
+     *
+     * @return  mixed
+     *
+     * @since  2.7.0
+     */
+    private static function toArray($value)
+    {
+        if ($value instanceof Registry) {
+            return $value->toArray();
+        }
 
-		if (is_string($value)) {
-			$value = trim($value);
+        if (is_string($value)) {
+            $value = trim($value);
 
-			if ($value === '') {
-				return [];
-			}
+            if ($value === '') {
+                return [];
+            }
 
-			$decoded = json_decode($value, true);
+            $decoded = json_decode($value, true);
 
-			if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-				return $decoded;
-			}
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                return $decoded;
+            }
 
-			return (new Registry($value))->toArray();
-		}
+            return (new Registry($value))->toArray();
+        }
 
-		if (is_object($value)) {
-			return (array) $value;
-		}
+        if (is_object($value)) {
+            return (array) $value;
+        }
 
-		return $value;
-	}
+        return $value;
+    }
 
-	/**
-	 * Normalize built-in titles to language constants while keeping custom titles intact.
-	 *
-	 * @param   string  $code   Link type code.
-	 * @param   mixed   $title  Raw title.
-	 *
-	 * @return  string
-	 *
-	 * @since  2.7.0
-	 */
-	private static function normalizeTitle(string $code, $title): string
-	{
-		$title = trim((string) $title);
+    /**
+     * Normalize built-in titles to language constants while keeping custom titles intact.
+     *
+     * @param   string  $code   Link type code.
+     * @param   mixed   $title  Raw title.
+     *
+     * @return  string
+     *
+     * @since  2.7.0
+     */
+    private static function normalizeTitle(string $code, $title): string
+    {
+        $title = trim((string) $title);
 
-		if ($title !== '') {
-			return $title;
-		}
+        if ($title !== '') {
+            return $title;
+        }
 
-		$defaultTitle = self::getDefaultTitleConstant($code);
+        $defaultTitle = self::getDefaultTitleConstant($code);
 
-		return $defaultTitle !== '' ? $defaultTitle : $code;
-	}
+        return $defaultTitle !== '' ? $defaultTitle : $code;
+    }
 
-	/**
-	 * Get the default language key for a built-in link type.
-	 *
-	 * @param   string  $code  Link type code.
-	 *
-	 * @return  string
-	 *
-	 * @since  2.7.0
-	 */
-	private static function getDefaultTitleConstant(string $code): string
-	{
-		return match ($code) {
-			'demo'          => 'COM_SWJPROJECTS_URLS_DEMO',
-			'support'       => 'COM_SWJPROJECTS_URLS_SUPPORT',
-			'github'        => 'COM_SWJPROJECTS_URLS_GITHUB',
-			'jed'           => 'COM_SWJPROJECTS_URLS_JED',
-			'donate'        => 'COM_SWJPROJECTS_URLS_DONATE',
-			'documentation' => 'COM_SWJPROJECTS_URLS_DOCUMENTATION',
-			default         => '',
-		};
-	}
+    /**
+     * Get the default language key for a built-in link type.
+     *
+     * @param   string  $code  Link type code.
+     *
+     * @return  string
+     *
+     * @since  2.7.0
+     */
+    private static function getDefaultTitleConstant(string $code): string
+    {
+        return match ($code) {
+            'demo'          => 'COM_SWJPROJECTS_URLS_DEMO',
+            'support'       => 'COM_SWJPROJECTS_URLS_SUPPORT',
+            'github'        => 'COM_SWJPROJECTS_URLS_GITHUB',
+            'jed'           => 'COM_SWJPROJECTS_URLS_JED',
+            'donate'        => 'COM_SWJPROJECTS_URLS_DONATE',
+            'documentation' => 'COM_SWJPROJECTS_URLS_DOCUMENTATION',
+            default         => '',
+        };
+    }
 }

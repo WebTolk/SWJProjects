@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="SWJProjects">
+    <description>Apply the Joomla CMS profile to this checkout and its QA files.</description>
+    <rule ref="./ruleset.xml"/>
+    <arg name="extensions" value="php"/>
+    <file>script.php</file>
+    <file>com_swjprojects</file>
+    <file>mod_swjprojects_stats</file>
+    <file>mod_swjprojects_top_hits</file>
+    <file>mod_swjprojects_top_projects</file>
+    <file>mod_swjprojects_top_versions</file>
+    <file>mod_swjprojects_projects</file>
+    <file>mod_swjprojects_versions</file>
+    <file>mod_swjprojects_categories</file>
+    <file>plg_editors-xtd_swjprojectseditorxtd</file>
+    <file>plg_content_swjprojects</file>
+    <file>plg_system_swjprojects</file>
+    <file>plg_finder_swjprojects_projects</file>
+    <file>plg_finder_swjprojects_documentation</file>
+    <file>plg_actionlog_swjprojects</file>
+    <file>plg_swjprojects_joomlaserverscheme</file>
+    <file>plg_schemaorg_softwareapplicationswjprojects</file>
+    <file>plg_console_swjprojects</file>
+    <file>tests/Unit</file>
+    <file>tools/quality</file>
+    <file>.php-cs-fixer.dist.php</file>
+</ruleset>

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_versions`
     `stage`          int(10)                                                NOT NULL DEFAULT 0,
     `state`          tinyint(3)                                             NOT NULL DEFAULT 0,
     `project_id`     int(11)                                                NOT NULL DEFAULT 0,
+    `access`         int(11)                                                NOT NULL DEFAULT 0,
     `date`           datetime                                               NULL,
     `joomla_version` varchar(100)                                           NOT NULL DEFAULT '',
     `params`         text                                                   NULL,
@@ -43,7 +44,9 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_projects`
     `alias`                 varchar(400) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
     `state`                 tinyint(3)                                             NOT NULL DEFAULT 0,
     `catid`                 int(11)                                                NOT NULL DEFAULT 0,
+    `access`                int(11)                                                NOT NULL DEFAULT 0,
     `additional_categories` text                                                   NULL,
+    `show_noauth`           tinyint(1)                                             NOT NULL DEFAULT -1,
     `maintainer_id`         int(11)                                                NOT NULL DEFAULT 0,
     `download_type`         varchar(100)                                           NOT NULL DEFAULT 'free',
     `joomla`                text                                                   NULL,
@@ -105,6 +108,7 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_documentation`
     `alias`      varchar(400) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
     `state`      tinyint(3)                                             NOT NULL DEFAULT 0,
     `project_id` int(11)                                                NOT NULL DEFAULT 0,
+    `access`     int(11)                                                NOT NULL DEFAULT 0,
     `params`     text                                                   NULL,
     `ordering`   int(11)                                                NOT NULL DEFAULT 0,
     PRIMARY KEY `id` (`id`),
@@ -157,6 +161,7 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_categories`
     `path`      varchar(400)                                           NOT NULL DEFAULT '',
     `alias`     varchar(400) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
     `state`     tinyint(3)                                             NOT NULL DEFAULT 0,
+    `access`    int(11)                                                NOT NULL DEFAULT 0,
     `params`    text                                                   NULL,
     PRIMARY KEY `id` (`id`),
     KEY `idx_left_right` (`lft`, `rgt`),
@@ -248,3 +253,26 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_projects_categories`
     DEFAULT COLLATE = utf8mb4_unicode_ci;
 
 INSERT INTO `#__action_logs_extensions` (`extension`) VALUES ('com_swjprojects');
+
+CREATE TABLE IF NOT EXISTS `#__swjprojects_project_relations`
+(
+    `project_id` int(11) NOT NULL,
+    `group_key` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    PRIMARY KEY (`project_id`),
+    KEY `idx_group_key` (`group_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__swjprojects_relation_state`
+(
+    `id` tinyint NOT NULL,
+    `legacy` tinyint NOT NULL DEFAULT 0,
+    `backup` longtext NULL,
+    `fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `#__swjprojects_relation_state` (`id`, `legacy`)
+SELECT 1, EXISTS(
+    SELECT 1 FROM `#__swjprojects_projects`
+    WHERE `relations` IS NOT NULL AND TRIM(`relations`) NOT IN ('', '{}', '[]')
+);

@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -23,20 +24,20 @@ defined('_JEXEC') or die;
  * @since  4.4.0
  */
 return new class () implements ServiceProviderInterface {
-	/**
-	 * Registers the service provider with a DI container.
-	 *
-	 * @param   Container  $container  The DI container.
-	 *
-	 * @return  void
-	 *
-	 * @since   4.4.0
-	 */
-	public function register(Container $container): void
-	{
-		$container->registerServiceProvider(new ModuleDispatcherFactory('\\Joomla\\Module\\Swjprojectsprojects'));
-		// Namespace модуля для хелпера
-		$container->registerServiceProvider(new HelperFactory('\\Joomla\\Module\\Swjprojectsprojects\\Site\\Helper'));
-		$container->registerServiceProvider(new Module());
-	}
+    /**
+     * Registers the service provider with a DI container.
+     *
+     * @param   Container  $container  The DI container.
+     *
+     * @return  void
+     *
+     * @since   4.4.0
+     */
+    public function register(Container $container): void
+    {
+        $container->registerServiceProvider(new ModuleDispatcherFactory('\\Joomla\\Module\\Swjprojectsprojects'));
+        // Namespace модуля для хелпера
+        $container->registerServiceProvider(new HelperFactory('\\Joomla\\Module\\Swjprojectsprojects\\Site\\Helper'));
+        $container->registerServiceProvider(new Module());
+    }
 };

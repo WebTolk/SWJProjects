@@ -1,6 +1,8 @@
 .idea
 .phing
 .packages
+/.agents/
+/.pf/tmp/
 node_modules
 package-lock.json
 .serena

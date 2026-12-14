@@ -8,7 +8,7 @@
 		title="COM_SWJPROJECTS"
 		type="heading"
 		element="com_swjprojects"
-		icon="folder-open"
+		icon="folder-open swjprojects-dashboard-menu"
 		class="class:folder-open swjprojects-preset-root"
 		dashboard="swjprojects"
 	>
@@ -38,9 +38,10 @@
 			element="com_swjprojects"
 			link="index.php?option=com_swjprojects&amp;view=keys"
 			scope="com_swjprojects"
+			permission="keys.view;com_swjprojects"
 			quicktask="index.php?option=com_swjprojects&amp;task=key.add"
 			quicktask-title="COM_SWJPROJECTS_MENUS_NEW_KEY"
-			quicktask-permission="core.create"
+			quicktask-permission="keys.create"
 		/>
 		<menuitem
 			title="COM_SWJPROJECTS_DOCUMENTATION"
@@ -77,7 +78,7 @@
 			type="component"
 			element="com_config"
 			link="index.php?option=com_config&amp;view=component&amp;component=com_swjprojects"
-			permission="core.admin"
+			permission="core.admin;com_swjprojects"
 		/>
 	</menuitem>
 </menu>

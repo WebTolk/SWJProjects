@@ -8,6 +8,8 @@
  */
 
 DROP TABLE `#__swjprojects_versions`;
+DROP TABLE IF EXISTS `#__swjprojects_project_relations`;
+DROP TABLE IF EXISTS `#__swjprojects_relation_state`;
 DROP TABLE `#__swjprojects_projects`;
 DROP TABLE `#__swjprojects_keys`;
 DROP TABLE `#__swjprojects_documentation`;

@@ -1,7 +1,8 @@
 <?php
+
 /**
  * @package       SW JProjects
- * @version       2.6.2
+ * @version       2.8.0
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2025 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -27,7 +28,7 @@ extract($displayData);
 $link         = $item->link;
 $title        = '<i class="fas fa-info-circle"></i> ' . Text::_('COM_SWJPROJECTS_PROJECT');
 $link_attribs = [
-	'class'             => 'btn btn-outline-primary me-2 mb-2',
+    'class' => 'btn btn-outline-primary me-2 mb-2',
 ];
 
 echo HTMLHelper::link($link, $title, $link_attribs);

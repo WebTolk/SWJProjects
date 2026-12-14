@@ -1,0 +1,105 @@
+.cpanel-swjprojects {
+    container-type: inline-size;
+}
+
+.cpanel-swjprojects > .card-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+@container (min-width: 38rem) {
+    .cpanel-swjprojects > .card-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (min-width: 70rem) {
+    .cpanel-swjprojects > .card-columns {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+/* Atum sets masonry spans inline. Align the statistics in regular rows here. */
+.cpanel-swjprojects > .card-columns > .module-wrapper {
+    grid-row-end: auto !important;
+    min-inline-size: 0;
+}
+
+.cpanel-swjprojects > .card-columns > .module-wrapper > .card {
+    display: block;
+    margin-block-end: 0 !important;
+    block-size: 100%;
+}
+
+.cpanel-swjprojects .module-wrapper:has(.swjprojects-dashboard-menu) {
+    grid-column: 1 / -1;
+    order: -1;
+}
+
+.cpanel-swjprojects .card-header:has(.swjprojects-dashboard-menu) {
+    display: none;
+}
+
+.cpanel-swjprojects .card-header:has(.swjprojects-dashboard-menu) + .list-group {
+    flex-flow: row wrap;
+    gap: .75rem;
+    padding: 1rem;
+    border: 0;
+}
+
+.cpanel-swjprojects .card:has(.swjprojects-dashboard-menu) .list-group-item {
+    flex: 1 0 auto;
+    border: 0;
+    padding: 0;
+}
+
+@container (max-width: 27rem) {
+    .cpanel-swjprojects .card:has(.swjprojects-dashboard-menu) .list-group-item {
+        flex-basis: 100%;
+    }
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .list-group-item a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.5rem;
+    padding-inline: .875rem;
+    border: var(--atum-btn-border, 1px solid var(--border-color));
+    border-radius: var(--border-radius, .25rem);
+    color: var(--atum-btn, var(--body-color));
+    background: var(--atum-btn-bg, var(--body-bg));
+    text-decoration: none;
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .list-group-item > a {
+    flex: 1;
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .list-group-item > a:has(+ .menu-quicktask) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .menu-quicktask {
+    position: static;
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .menu-quicktask a {
+    border-inline-start: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    color: var(--atum-btn-success-icon, var(--success));
+    padding-inline: .75rem;
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .list-group-item a:is(:hover, :focus-visible) {
+    color: var(--atum-btn-hvr, white);
+    background: var(--atum-btn-bg-hvr, var(--primary));
+}
+
+#cpanel-modules .card:has(.swjprojects-dashboard-menu) .menu-quicktask a:is(:hover, :focus-visible) {
+    color: var(--atum-btn-success-icon-hvr, white);
+    background: var(--atum-btn-success-bg-hvr, var(--success));
+}
