@@ -14,10 +14,12 @@ namespace Joomla\Component\SWJProjects\Administrator\Table;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Table\Table;
 use Joomla\Database\DatabaseDriver;
 
 use function defined;
+use function str_contains;
 
 class KeysTable extends Table
 {
@@ -45,6 +47,13 @@ class KeysTable extends Table
             }
         }
 
-        return parent::store($updateNulls);
+        $stored = parent::store($updateNulls);
+        if (!$stored && str_contains((string) $this->getError(), 'uniq_swjprojects_key')) {
+            // Another writer may have saved the candidate after the lookup.
+            // Do not display the duplicate value from the database error.
+            $this->setError(Text::_('COM_SWJPROJECTS_ERROR_KEY_GENERATION'));
+        }
+
+        return $stored;
     }
 }

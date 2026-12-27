@@ -22,6 +22,8 @@ use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
+use Joomla\Database\DatabaseDriver;
+use Joomla\Database\ParameterType;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
 use Joomla\Utilities\ArrayHelper;
@@ -29,10 +31,11 @@ use Joomla\Utilities\ArrayHelper;
 use function defined;
 use function implode;
 use function is_array;
+use function is_dir;
 use function is_numeric;
+use function is_readable;
 use function mime_content_type;
 use function property_exists;
-use function strlen;
 
 class DownloadModel extends BaseDatabaseModel
 {
@@ -338,20 +341,13 @@ class DownloadModel extends BaseDatabaseModel
      */
     public function getFile()
     {
-        // Get version
-        if (!$version = $this->getVersion()) {
-            throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_VERSION_NOT_FOUND'), 404);
-        }
-
-        // Check key
-        if ($version->download_type !== 'free' && !KeysHelper::checkKey($version->project_id, $this->getState('download.key'))) {
-            throw new \Exception(Text::_('COM_SWJPROJECTS_ERROR_INVALID_KEY'), 403);
-        }
+        $version = $this->getVersion();
+        $this->getDownloadKeyId($version);
 
         // Get file
         $path  = $this->filesPath['versions'] . '/' . $version->id;
-        $files = Folder::files($path, 'download', false, true);
-        if (empty($files)) {
+        $files = is_dir($path) ? Folder::files($path, 'download', false, true) : [];
+        if (empty($files) || !is_readable($files[0])) {
             throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_FILE_NOT_FOUND'), 404);
         }
 
@@ -364,8 +360,25 @@ class DownloadModel extends BaseDatabaseModel
         return $file;
     }
 
+    /** Only a paid download with a database licence can consume a quota. */
+    private function getDownloadKeyId(object $version): ?int
+    {
+        if ($version->download_type === 'free') {
+            return null;
+        }
+
+        $key = KeysHelper::checkKey((int) $version->project_id, $this->getState('download.key'));
+        if (!$key) {
+            throw new \Exception(Text::_('COM_SWJPROJECTS_ERROR_INVALID_KEY'), 403);
+        }
+
+        // The configured master key returns true, never a row ID.
+        return $key === true ? null : $key;
+    }
+
     /**
-     * Method to update download counter.
+     * Admit a fully read file before sending any bytes. One InnoDB statement
+     * updates both counters or neither, even when two requests saw the last slot.
      *
      * @throws  \Exception
      *
@@ -373,28 +386,40 @@ class DownloadModel extends BaseDatabaseModel
      */
     public function setDownload()
     {
-        if (!$version = $this->getVersion()) {
-            throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_VERSION_NOT_FOUND'), 404);
+        $version   = $this->getVersion();
+        $projectId = (int) $version->project_id;
+        $keyId     = $this->getDownloadKeyId($version);
+
+        /** @var DatabaseDriver $db */
+        $db    = $this->getDatabase();
+        $query = $db->createQuery()
+            ->update($db->quoteName('#__swjprojects_versions', 'v'))
+            ->join('INNER', $db->quoteName('#__swjprojects_projects', 'p'), 'p.id = v.project_id')
+            ->set('v.downloads = v.downloads + 1')
+            ->where('v.id = :versionId')
+            ->where('v.project_id = :projectId')
+            ->where('p.download_type = :downloadType')
+            ->bind(':versionId', $version->id, ParameterType::INTEGER)
+            ->bind(':projectId', $projectId, ParameterType::INTEGER)
+            ->bind(':downloadType', $version->download_type);
+
+        if ($keyId !== null) {
+            $key = $this->getState('download.key');
+            $query->join('INNER', $db->quoteName('#__swjprojects_keys', 'k'), 'k.id = :keyId')
+                ->where($db->quoteName('k.key') . ' = :downloadKey')
+                ->set('k.limit_count = k.limit_count - ' . $db->quoteName('k.limit'))
+                ->bind(':keyId', $keyId, ParameterType::INTEGER)
+                ->bind(':downloadKey', $key);
+            KeysHelper::restrictActiveKeys($db, $query, $projectId);
         }
 
-        $db = $this->getDatabase();
-
-        // Set statistic
-        $query = $db->getQuery(true)
-            ->update('#__swjprojects_versions')
-            ->set('downloads = downloads + 1')
-            ->where('id = ' . (int) $version->id);
         $db->setQuery($query)->execute();
+        if (!$db->getAffectedRows()) {
+            if ($keyId !== null) {
+                throw new \Exception(Text::_('COM_SWJPROJECTS_ERROR_INVALID_KEY'), 403);
+            }
 
-        // Set limit
-        $download_key = $this->getState('download.key');
-        if (!empty($download_key) && strlen($download_key) !== 128) {
-            $query = $db->getQuery(true)
-                ->update('#__swjprojects_keys')
-                ->set('limit_count = limit_count - 1')
-                ->where($db->quoteName('key') . ' = ' . $db->quote($download_key))
-                ->where($db->quoteName('limit') . ' = 1');
-            $db->setQuery($query)->execute();
+            throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_VERSION_NOT_FOUND'), 404);
         }
     }
 }

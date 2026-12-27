@@ -18,7 +18,6 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\Database\QueryInterface;
 
 use function defined;
-use function implode;
 use function md5;
 use function strlen;
 
@@ -50,7 +49,7 @@ class KeysHelper
      * @param   int     $project_id  The id of the project.
      * @param   string  $key         The key value.
      *
-     * @return boolean|integer Key id on on success, false on failure.
+     * @return bool|int Database ID, true for the master key, or a falsy value on failure.
      *
      * @since  1.3.0
      */
@@ -60,9 +59,7 @@ class KeysHelper
             return false;
         }
 
-        $hash = (!empty($project_id)) ? $project_id : -1;
-        $hash .= $key;
-        $hash = md5($hash);
+        $hash = md5(($project_id ?: -1) . ':' . $key);
         if (!isset(self::$checkResults[$hash])) {
             $length = strlen($key);
             if ($length < 8) {
@@ -76,21 +73,14 @@ class KeysHelper
                 // Check database
                 $db = Factory::getContainer()->get(DatabaseInterface::class);
 
-                // Define projects
-                $projects = ['FIND_IN_SET(-1, projects)'];
-                if (!empty($project_id)) {
-                    $projects[] = 'FIND_IN_SET(' . $project_id . ', projects)';
-                }
-
-                // Build query
-                $query  = $db->getQuery(true)
-                    ->select(['id'])
-                    ->from($db->quoteName('#__swjprojects_keys'))
-                    ->where('(' . implode(' OR ', $projects) . ')')
-                    ->where($db->quoteName('key') . ' = ' . $db->quote($key))
-                    ->where('state = 1')
-                    ->where('(' . $db->quoteName('limit') . ' = 0 OR limit_count > 0)');
-                self::filterActiveDates($query);
+                $query = $db->createQuery()
+                    ->select('k.id')
+                    ->from($db->quoteName('#__swjprojects_keys', 'k'))
+                    ->where($db->quoteName('k.key') . ' = :downloadKey')
+                    ->bind(':downloadKey', $key)
+                    ->order('k.id ASC')
+                    ->setLimit(1);
+                self::restrictActiveKeys($db, $query, $project_id);
                 $result = (int) $db->setQuery($query)->loadResult();
             }
 
@@ -124,23 +114,18 @@ class KeysHelper
         if (!isset(self::$userProjectKeys[$cacheKey])) {
             $db = Factory::getContainer()->get(DatabaseInterface::class);
 
-            $query = $db->getQuery(true)
+            $query = $db->createQuery()
                 ->select($db->quoteName('key'))
-                ->from($db->quoteName('#__swjprojects_keys'))
-                ->where('(' . implode(' OR ', [
-                    'FIND_IN_SET(' . $projectId . ', ' . $db->quoteName('projects') . ')',
-                    'FIND_IN_SET(-1, ' . $db->quoteName('projects') . ')',
-                ]) . ')')
+                ->from($db->quoteName('#__swjprojects_keys', 'k'))
                 ->where($db->quoteName('user') . ' = ' . $userId)
-                ->where($db->quoteName('state') . ' = 1')
                 ->where('CHAR_LENGTH(' . $db->quoteName('key') . ') >= 8')
-                ->where('(' . $db->quoteName('limit') . ' = 0 OR limit_count > 0)')
                 ->order('CASE WHEN FIND_IN_SET(' . $projectId . ', ' . $db->quoteName('projects') . ') THEN 0 ELSE 1 END ASC')
                 ->order($db->quoteName('limit') . ' ASC')
-                ->order($db->quoteName('id') . ' ASC');
+                ->order($db->quoteName('id') . ' ASC')
+                ->setLimit(1);
 
-            self::filterActiveDates($query);
-            $key = (string) $db->setQuery($query, 0, 1)->loadResult();
+            self::restrictActiveKeys($db, $query, $projectId);
+            $key = (string) $db->setQuery($query)->loadResult();
 
             self::$userProjectKeys[$cacheKey] = $key !== '' ? $key : null;
         }
@@ -148,11 +133,21 @@ class KeysHelper
         return self::$userProjectKeys[$cacheKey];
     }
 
-    private static function filterActiveDates(QueryInterface $query): void
+    /** Apply the same licence rules to lookups and to the atomic download update (alias k). */
+    public static function restrictActiveKeys(DatabaseInterface $db, QueryInterface $query, ?int $projectId): void
     {
-        $now = Factory::getDate()->toSql();
-        $query->where('(date_start IS NULL OR date_start <= :keyStartNow)')
-            ->where('(date_end IS NULL OR date_end >= :keyEndNow)')
+        $projects = 'FIND_IN_SET(-1, k.projects)';
+        if ($projectId) {
+            $projects .= ' OR FIND_IN_SET(' . $projectId . ', k.projects)';
+        }
+
+        $limit = $db->quoteName('k.limit');
+        $now   = Factory::getDate()->toSql();
+        $query->where('(' . $projects . ')')
+            ->where('k.state = 1')
+            ->where('(' . $limit . ' = 0 OR (' . $limit . ' = 1 AND k.limit_count > 0))')
+            ->where('(k.date_start IS NULL OR k.date_start <= :keyStartNow)')
+            ->where('(k.date_end IS NULL OR k.date_end >= :keyEndNow)')
             ->bind(':keyStartNow', $now)
             ->bind(':keyEndNow', $now);
     }

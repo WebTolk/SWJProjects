@@ -43,6 +43,12 @@ phpstan analyse -c phpstan.neon.dist --memory-limit=768M
 phpunit --configuration phpunit.xml.dist
 ```
 
+## Paid download integration test
+
+Install the current build on a local Joomla test site. Set `SWJ_TEST_ROOT` to its Joomla root and run `php tests/Integration/DownloadQuota.php`. The test uses PHP mysqli and cURL, a configured `live_site` URL and local MySQL or MariaDB. Both hosts must resolve to loopback. Use a published public category, writable version storage and at least two web workers. The database user must be able to see its own queries in `information_schema.processlist`.
+
+The test inserts temporary projects, versions, keys and files, then removes them in a finally block. It locks the licence until both HTTP requests reach the database write. Expect one file, one HTTP 403, one debit and one download. The server counts a download once the complete file has been read and the database write succeeds, before sending headers. A later client disconnect does not refund the quota.
+
 ## Frontend
 
 ```sh

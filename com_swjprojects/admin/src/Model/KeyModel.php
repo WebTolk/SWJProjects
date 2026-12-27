@@ -22,6 +22,7 @@ use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Registry\Registry;
 
 use function defined;
@@ -180,6 +181,11 @@ class KeyModel extends AdminModel
         // Prepare key field data
         if ($isNew || $regenerate) {
             $data['key'] = $this->generateNewKey();
+            if ($data['key'] === null) {
+                $this->setError(Text::_('COM_SWJPROJECTS_ERROR_KEY_GENERATION'));
+
+                return false;
+            }
         } else {
             unset($data['key']);
         }
@@ -209,18 +215,29 @@ class KeyModel extends AdminModel
      *
      * @throws  \Exception
      *
-     * @return  string  New key value.
+     * @return  string|null  Unused key, or null if the configured alphabet is exhausted.
      *
      * @since  1.3.0
      */
     protected function generateNewKey()
     {
-        $key   = KeysHelper::generateKey();
-        $table = $this->getTable();
-        while ($table->load(['key' => $key])) {
+        /** @var DatabaseDriver $db */
+        $db    = $this->getDatabase();
+        $query = $db->createQuery()
+            ->select('1')
+            ->from($db->quoteName('#__swjprojects_keys'))
+            ->where($db->quoteName('key') . ' = :candidate')
+            ->setLimit(1);
+
+        // A custom alphabet can contain just one character. Never loop indefinitely.
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $key = KeysHelper::generateKey();
+            $query->bind(':candidate', $key);
+            if (!$db->setQuery($query)->loadResult()) {
+                return $key;
+            }
         }
 
-        return $key;
+        return null;
     }
 }

@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS `#__swjprojects_keys`
     `plugins`     mediumtext,
     `domain`      text                         DEFAULT NULl,
     PRIMARY KEY `id` (`id`),
-    KEY `idx_key` (`key`(100)),
+    UNIQUE KEY `uniq_swjprojects_key` (`key`),
     KEY `idx_email` (`email`(100)),
     KEY `idx_order` (`order`(100)),
     KEY `idx_user` (`user`),

@@ -14,20 +14,26 @@ namespace Joomla\Component\SWJProjects\Site\View\Download;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Application\SiteApplication;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use Joomla\Component\SWJProjects\Site\Model\DownloadModel;
 
 use function defined;
 use function file_get_contents;
+use function filesize;
 use function implode;
 use function ob_end_clean;
+use function strlen;
 
 class HtmlView extends BaseHtmlView
 {
     /**
      * File path.
      *
-     * @var  string
+     * @var  object
      *
      * @since  1.2.0
      */
@@ -44,6 +50,7 @@ class HtmlView extends BaseHtmlView
      */
     public function display($tpl = null)
     {
+        /** @var DownloadModel $model */
         $model      = $this->getModel();
         $this->file = $model->getFile();
 
@@ -52,24 +59,25 @@ class HtmlView extends BaseHtmlView
             throw new \Exception(implode('\n', $errors), 500);
         }
 
-        // Set headers
+        $content = @file_get_contents($this->file->path);
+        if ($content === false || $content === '' || strlen($content) !== @filesize($this->file->path)) {
+            throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_FILE_NOT_FOUND'), 404);
+        }
+
+        // A failed admission must still be able to return an ordinary error response.
+        $model->setDownload();
+
+        /** @var SiteApplication $app */
         $app = Factory::getApplication();
 
         ob_end_clean();
         $app->clearHeaders();
-        if ($model->getState('debug')) {
-            $app->setHeader('Cache-Control', 'private, no-store', true);
-        }
-
+        $app->setHeader('Cache-Control', 'private, no-store', true);
         $app->setHeader('Content-Type', $this->file->type, true);
         $app->setHeader('Content-Disposition', 'attachment; filename=' . $this->file->name . ';', true);
         $app->sendHeaders();
 
-        // Read file
-        if ($context = @file_get_contents($this->file->path)) {
-            echo $context;
-            $this->getModel()->setDownload();
-        }
+        echo $content;
 
         // Close application
         $app->close();

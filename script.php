@@ -145,7 +145,35 @@ return new class () implements ServiceProviderInterface {
                     return false;
                 }
 
+                if ($type === 'update' && !$this->checkUniqueKeys()) {
+                    return false;
+                }
+
                 return true;
+            }
+
+            /** Stop before replacing any extension files. Never silently rotate issued licences. */
+            private function checkUniqueKeys(): bool
+            {
+                $db = $this->db;
+                if (!in_array($db->replacePrefix('#__swjprojects_keys'), $db->getTableList(), true)) {
+                    return true;
+                }
+
+                $query = $db->createQuery()
+                    ->select('MIN(id), MAX(id)')
+                    ->from($db->quoteName('#__swjprojects_keys'))
+                    ->group($db->quoteName('key'))
+                    ->having('COUNT(*) > 1')
+                    ->setLimit(1);
+                $ids = $db->setQuery($query)->loadRow();
+                if (!$ids) {
+                    return true;
+                }
+
+                $this->app->enqueueMessage(Text::sprintf('PKG_SWJPROJECTS_ERROR_DUPLICATE_KEYS', ...$ids), 'error');
+
+                return false;
             }
 
 
