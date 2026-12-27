@@ -22,6 +22,8 @@ use Joomla\CMS\MVC\Model\ItemModel;
 use Joomla\CMS\Router\Route;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
@@ -201,6 +203,7 @@ class VersionModel extends ItemModel
                     't_p.introtext as project_introtext',
                     't_p.payment',
                     't_p.language as project_language',
+                    't_p.metadata as project_metadata',
                 ])
                       ->leftJoin(
                           $db->quoteName('#__swjprojects_translate_projects', 't_p')
@@ -244,6 +247,7 @@ class VersionModel extends ItemModel
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
+                $query->where('p.visible = 1');
                 $published = $this->getState('filter.published');
                 if (is_numeric($published)) {
                     $query->where('v.state = ' . (int) $published)
@@ -304,12 +308,13 @@ class VersionModel extends ItemModel
                 $downloadKey        = $data->download_type === 'paid' ? KeysHelper::getUserProjectKey(
                     (int) $data->project_id
                 ) : null;
-                $data->can_download = $downloadKey !== null;
+                $data->has_archive  = VersionArchive::find((int) $data->id) !== null;
+                $data->can_download = $data->has_archive && $downloadKey !== null;
                 $data->slug         = $data->id . ':' . $data->alias;
                 $data->pslug        = $data->project_id . ':' . $data->project_alias;
                 $data->cslug        = ($data->category) ? $data->category->slug : $data->catid;
                 $data->link         = Route::_(RouteHelper::getVersionRoute($data->slug, $data->pslug, $data->cslug));
-                $data->download     = Route::_(RouteHelper::getDownloadRoute($data->id, null, null, $downloadKey));
+                $data->download     = $data->has_archive ? Route::_(RouteHelper::getDownloadRoute($data->id, null, null, $downloadKey)) : null;
 
                 // Set version
                 $data->version          = new \stdClass();
@@ -320,21 +325,9 @@ class VersionModel extends ItemModel
                 $data->version->hotfix  = $data->hotfix;
                 $data->version->tag     = $data->tag_key;
                 $data->version->stage   = $data->stage;
-                $data->version->version = $data->major . '.' . $data->minor . '.' . $data->patch;
-                if ($data->hotfix > 0) {
-                    $data->version->version .= '.' . $data->hotfix;
-                }
-                $data->version->title = $data->project_title . ' ' . $data->version->version;
-                if ($data->tag_key !== 'stable') {
-                    $data->version->version .= ' ' . $data->tag_key;
-                    $data->version->title .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $data->tag_key);
-
-                    if ($data->tag_key !== 'dev' && !empty($data->stage)) {
-                        $data->version->version .= $data->stage;
-                        $data->version->title .= ' ' . $data->stage;
-                    }
-                }
-                $data->version->string = $data->project_element . ' ' . $data->version->version;
+                $data->version->version = VersionHelper::number($data, ' ');
+                $data->version->title   = VersionHelper::title($data);
+                $data->version->string  = $data->project_element . ' ' . $data->version->version;
 
                 // Set title
                 $data->title = $data->version->title;
@@ -361,6 +354,7 @@ class VersionModel extends ItemModel
                 $data->project->elemet        = $data->project_element;
                 $data->project->introtext     = nl2br($data->project_introtext);
                 $data->project->urls          = ProjectLinksHelper::normalizeLinks($data->project_urls);
+                $data->project->metadata      = new Registry($data->project_metadata);
                 $data->project->slug          = $data->pslug;
                 $data->project->link          = Route::_(RouteHelper::getProjectRoute($data->pslug, $data->cslug));
                 $data->project->versions      = Route::_(RouteHelper::getVersionsRoute($data->pslug, $data->cslug));

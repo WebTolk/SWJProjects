@@ -285,7 +285,7 @@ document.addEventListener("DOMContentLoaded", function () {
 								formData.set('pk', pk);
 								formData.set('folder', folder);
 								formData.set('language', language);
-								formData.set('filename', element.target.getAttribute('data-key'));
+								formData.set('filename', element.currentTarget.getAttribute('data-key'));
 
 								request.open('POST', requestUrl);
 								request.send(formData);
@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", function () {
 											image.remove();
 											loadImages();
 										} else {
-											preview.setAttribute('src', current);
+											result.style.display = '';
 											error.innerText = response.message;
 											error.style.display = '';
 										}

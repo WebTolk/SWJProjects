@@ -1,6 +1,6 @@
 {
   "name": "SW JProjects",
-  "version": "2.8.1-dev1",
+  "version": "2.9.0-dev5",
   "root": "../..",
   "packageDir": ".packages",
   "stageDir": ".pf/tmp/phing",

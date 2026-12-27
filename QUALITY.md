@@ -45,9 +45,25 @@ phpunit --configuration phpunit.xml.dist
 
 ## Paid download integration test
 
-Install the current build on a local Joomla test site. Set `SWJ_TEST_ROOT` to its Joomla root and run `php tests/Integration/DownloadQuota.php`. The test uses PHP mysqli and cURL, a configured `live_site` URL and local MySQL or MariaDB. Both hosts must resolve to loopback. Use a published public category, writable version storage and at least two web workers. The database user must be able to see its own queries in `information_schema.processlist`.
+Install the current build on a local Joomla test site. Set `SWJ_TEST_ROOT` to its Joomla root and run `php tests/Integration/DownloadQuota.php`. The test uses PHP mysqli and cURL, a configured `live_site` URL and local MySQL or MariaDB. Both hosts must resolve to loopback. Use a published public category, writable version storage and at least two web workers. The database user must be able to see its own queries in `information_schema.processlist`. The test covers direct requests for missing and empty files, fallback by project ID and element, and key and download counters.
 
-The test inserts temporary projects, versions, keys and files, then removes them in a finally block. It locks the licence until both HTTP requests reach the database write. Expect one file, one HTTP 403, one debit and one download. The server counts a download once the complete file has been read and the database write succeeds, before sending headers. A later client disconnect does not refund the quota.
+The test inserts temporary projects, versions, keys and files, then removes them in a finally block. It checks that hidden downloads reject direct URLs even with a valid licence. It locks the licence until both HTTP requests reach the database write. Expect one file, one HTTP 403, one debit and one download. The server counts a download once the complete file has been read and the database write succeeds, before sending headers. A later client disconnect does not refund the quota.
+
+## Project and version checks for 2.9
+
+Run `php tests/Integration/KeyAndCategory.php` on a local MariaDB test site with the installed package and `SWJ_TEST_ROOT` set as above. The database user needs temporary table and table lock privileges. The test uses connection-local copies of the table definitions. MariaDB supports the category self-join on a temporary table. It checks stale key edits, top-up limits and rollback, main and additional project links, overlapping selections and translated subtrees. It also checks that a concurrent increment survives an edit, that gallery removal respects project and language, and that deletion warnings identify the dependency. Routing checks resolve identical aliases under different parents and distinguish version and document IDs in the same request.
+
+For an upgrade test, install the public `2.8.0` package first. Verify both manifest versions. The bundled SQL marker `2.8.0.3` identifies a migration within that release. Seed projects, linked categories, translations, an archive and existing keys. Compare the data after installing the new ZIP directly. Check that the key index is unique. In a separate run, a duplicate key must stop the upgrade and leave the existing keys intact.
+
+With `JOOMLA_ROOT` set as above, run `php tests/Integration/ProjectPresentation.php`. It loads the CMS libraries and the component language files without a site database.
+
+With the current package installed and `SWJ_TEST_ROOT` set as for the quota test, run `php tests/Integration/ProjectOutput.php`. Use a public top-level category and enable the Joomla update server scheme and SW JProjects content plugins. This checks XML text and URLs, independent shortcodes, signed downloads for hidden versions, and visibility before the versions module applies its limit. It also checks the form hook, category ordering, changelog URLs and mixed SEF links in content. The database fixtures are rolled back.
+
+On a local test site, use two disposable projects with two translations and a version with a download, a nonzero download count and a security changelog entry.
+
+1. In the versions list, click **Duplicate**. Saving into the same project with the same number must fail. Change the project, edit one translated entry and upload a different archive. Check the original file and counter, the new ID, unpublished state, zero downloads, both translations, severity and access. Repeat with **Save as Copy** and a different version number.
+2. In the project URLs tab, choose a Joomla category in one language and an article in the other. Check the visible fields after switching languages and after saving. Follow each link as a guest from the project, versions list and version page. Check all-language content, wrong-language validation, publication dates and restricted access. Restore the default to check the existing documentation link.
+3. Add two gallery images. Click the remove icon on one, reload and verify that the other image is intact. Remove the remaining image by clicking the button padding. Delete only the fixtures created for these checks.
 
 ## Frontend
 

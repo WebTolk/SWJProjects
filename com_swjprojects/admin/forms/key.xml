@@ -64,6 +64,12 @@
 		</field>
 		<field name="limit_count" type="number"
 			   label="COM_SWJPROJECTS_KEY_LIMIT_COUNT"
+			   min="0" max="2147483647" step="1" default="0" validate="number"
+			   showon="limit:1"/>
+		<field name="limit_add" type="number"
+			   label="COM_SWJPROJECTS_KEY_LIMIT_ADD"
+			   description="COM_SWJPROJECTS_KEY_LIMIT_ADD_DESC"
+			   min="0" max="2147483647" step="1" hint="0" validate="number"
 			   showon="limit:1"/>
 		<field name="state" type="list"
 			   label="JSTATUS"

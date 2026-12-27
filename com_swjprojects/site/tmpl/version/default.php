@@ -16,12 +16,14 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 
+$changelog = $this->version->changelog ?? [];
+
 ?>
 <div id="SWJProjects" class="version">
     <div class="version info mb-3">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <h1 class="mb-0"><?php echo $this->project->title . ' - ' . Text::_('COM_SWJPROJECTS_VERSION') . ' ' . $this->version->version->version; ?></h1>
-            <?php if (in_array('security', array_column($this->version->changelog, 'type'), true)) : ?>
+            <?php if (in_array('security', array_column($changelog, 'type'), true)) : ?>
                 <?php echo LayoutHelper::render('components.swjprojects.changelog.badge', ['type' => 'security']); ?>
             <?php endif; ?>
         </div>
@@ -93,7 +95,7 @@ use Joomla\CMS\Layout\LayoutHelper;
                                class="btn btn-success col-12">
                                 <?php echo Text::_('COM_SWJPROJECTS_BUY'); ?>
                             </a>
-                        <?php elseif ($this->version->download_type === 'free') : ?>
+                        <?php elseif ($this->version->has_archive && $this->version->download_type === 'free') : ?>
                             <a href="<?php echo $this->version->download; ?>" class="btn btn-primary col-12"
                                target="_blank">
                                 <?php echo Text::_('COM_SWJPROJECTS_DOWNLOAD'); ?>
@@ -129,9 +131,9 @@ use Joomla\CMS\Layout\LayoutHelper;
             /**
              * @var bool $isSingleChangelog Flag if we have a single item in our changelog list
              */
-            $isSingleChangelog = (\count($this->version->changelog) == 1) ? true : false;
+            $isSingleChangelog = \count($changelog) === 1;
 
-            foreach ($this->version->changelog as $item) :
+            foreach ($changelog as $item) :
                 if (empty($item['title']) && empty($item['description'])) {
                     continue;
                 }

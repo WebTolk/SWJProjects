@@ -14,28 +14,26 @@ namespace Joomla\Component\SWJProjects\Site\Model;
 
 defined('_JEXEC') or die;
 
-use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
+use Joomla\Component\SWJProjects\Site\Service\UpdateDownload;
 use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\ParameterType;
 use Joomla\Filesystem\File;
-use Joomla\Filesystem\Folder;
 use Joomla\Utilities\ArrayHelper;
 
 use function defined;
 use function implode;
 use function is_array;
-use function is_dir;
 use function is_numeric;
-use function is_readable;
 use function mime_content_type;
-use function property_exists;
 
 class DownloadModel extends BaseDatabaseModel
 {
@@ -67,38 +65,6 @@ class DownloadModel extends BaseDatabaseModel
     protected $_projectID = null;
 
     /**
-     * Path to files.
-     *
-     * @var  array
-     *
-     * @since  1.0.0
-     */
-    protected $filesPath = null;
-
-    /**
-     * Constructor.
-     *
-     * @param   array  $config  An optional associative array of configuration settings.
-     *
-     * @throws  \Exception
-     *
-     * @since  1.0.0
-     */
-    public function __construct($config = [])
-    {
-        $params = ComponentHelper::getParams('com_swjprojects');
-
-        // Set files paths
-        $root            = $params->get('files_folder');
-        $this->filesPath = [
-            'root'     => $root,
-            'versions' => $root . '/versions',
-        ];
-
-        parent::__construct($config);
-    }
-
-    /**
      * Method to auto-populate the model state.
      *
      * @throws  \Exception
@@ -113,6 +79,7 @@ class DownloadModel extends BaseDatabaseModel
         $this->setState('version.id', $app->getInput()->getInt('version_id', 0));
         $this->setState('project.id', $app->getInput()->getInt('project_id', 0));
         $this->setState('project.element', $app->getInput()->get('element', ''));
+        $this->setState('download.signature', $app->getInput()->getCmd('update_signature', ''));
         $this->setState('download.key', $app->getInput()->getCmd('download_key', ''));
 
         ViewAccess::applyPublicationState($this);
@@ -145,7 +112,7 @@ class DownloadModel extends BaseDatabaseModel
             try {
                 $db    = $this->getDatabase();
                 $query = $db->getQuery(true)
-                    ->select(['v.*', 'p.id as project_id', 'p.element', 'p.download_type'])
+                    ->select(['v.*', 'p.id as project_id', 'p.element', 'p.download_type', 'p.visible', 'p.update_server'])
                     ->from($db->quoteName('#__swjprojects_versions', 'v'))
                     ->leftJoin($db->quoteName('#__swjprojects_projects', 'p') . ' ON p.id = v.project_id')
                     ->leftJoin($db->quoteName('#__swjprojects_categories', 'c') . ' ON c.id = p.catid')
@@ -170,21 +137,11 @@ class DownloadModel extends BaseDatabaseModel
 
                 $data = $db->setQuery($query)->loadObject();
 
-                if (empty($data)) {
+                if (!$data || (!$data->visible && !$this->isUpdateDownload($data))) {
                     throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_VERSION_NOT_FOUND'), 404);
                 }
 
-                $data->filename = $data->element . '_' . $data->major . '.' . $data->minor . '.' . $data->patch;
-                if (property_exists($data, 'hotfix') && !empty($data->hotfix)) {
-                    $data->filename .= '.' . $data->hotfix;
-                }
-                if ($data->tag !== 'stable') {
-                    $data->filename .= '-' . $data->tag;
-
-                    if ($data->tag !== 'dev' && !empty($data->stage)) {
-                        $data->filename .= $data->stage;
-                    }
-                }
+                $data->filename = $data->element . '_' . VersionHelper::number($data);
 
                 $this->_version[$pk] = $data;
             } catch (\Exception $e) {
@@ -193,6 +150,15 @@ class DownloadModel extends BaseDatabaseModel
         }
 
         return $this->_version[$pk];
+    }
+
+    private function isUpdateDownload(object $version): bool
+    {
+        return $version->update_server && UpdateDownload::matches(
+            (int) $version->project_id,
+            (int) $version->id,
+            (string) $this->getState('download.signature')
+        );
     }
 
     /**
@@ -228,6 +194,7 @@ class DownloadModel extends BaseDatabaseModel
                     ->from($db->quoteName('#__swjprojects_versions', 'v'))
                     ->leftJoin($db->quoteName('#__swjprojects_projects', 'p') . ' ON p.id = v.project_id')
                     ->leftJoin($db->quoteName('#__swjprojects_categories', 'c') . ' ON c.id = p.catid')
+                    ->where('p.visible = 1')
                     ->where('p.id =' . (int) $pk);
 
                 // Filter by published state
@@ -249,7 +216,7 @@ class DownloadModel extends BaseDatabaseModel
 
                 VersionResolver::applyLatestVersionSelection($query, $db, 'v');
 
-                $data = $db->setQuery($query)->loadResult();
+                $data = VersionResolver::firstAvailable($db, $query)?->id;
 
                 if (!$data) {
                     throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_VERSION_NOT_FOUND'), 404);
@@ -298,6 +265,7 @@ class DownloadModel extends BaseDatabaseModel
                     ->select('p.id')
                     ->from($db->quoteName('#__swjprojects_projects', 'p'))
                     ->leftJoin($db->quoteName('#__swjprojects_categories', 'c') . ' ON c.id = p.catid')
+                    ->where('p.visible = 1')
                     ->where($db->quoteName('p.element') . ' = ' . $db->quote($pk));
 
                 // Filter by published state
@@ -344,17 +312,15 @@ class DownloadModel extends BaseDatabaseModel
         $version = $this->getVersion();
         $this->getDownloadKeyId($version);
 
-        // Get file
-        $path  = $this->filesPath['versions'] . '/' . $version->id;
-        $files = is_dir($path) ? Folder::files($path, 'download', false, true) : [];
-        if (empty($files) || !is_readable($files[0])) {
+        $path = VersionArchive::find((int) $version->id);
+        if ($path === null) {
             throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_FILE_NOT_FOUND'), 404);
         }
 
         // Prepare return object
         $file       = new \stdClass();
-        $file->name = $version->filename . '.' . File::getExt($files[0]);
-        $file->path = $files[0];
+        $file->name = $version->filename . '.' . File::getExt($path);
+        $file->path = $path;
         $file->type = mime_content_type($file->path);
 
         return $file;
@@ -398,6 +364,7 @@ class DownloadModel extends BaseDatabaseModel
             ->set('v.downloads = v.downloads + 1')
             ->where('v.id = :versionId')
             ->where('v.project_id = :projectId')
+            ->where($version->visible ? 'p.visible = 1' : 'p.update_server = 1')
             ->where('p.download_type = :downloadType')
             ->bind(':versionId', $version->id, ParameterType::INTEGER)
             ->bind(':projectId', $projectId, ParameterType::INTEGER)

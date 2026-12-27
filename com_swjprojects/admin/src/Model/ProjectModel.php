@@ -22,10 +22,12 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Table\Table;
+use Joomla\Component\SWJProjects\Administrator\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Administrator\Service\ProjectRelations;
 use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 use Joomla\String\StringHelper;
 use Joomla\Utilities\ArrayHelper;
@@ -164,10 +166,42 @@ class ProjectModel extends AdminModel
                 return $validate;
             }
 
+            if (!$this->hasValidDocumentation($validate['metadata'] ?? [], $code)) {
+                $this->setError(Text::sprintf('COM_SWJPROJECTS_DOCUMENTATION_INVALID', $code));
+
+                return false;
+            }
+
             $data['translates'][$code] = $validate;
         }
 
         return $data;
+    }
+
+    private function hasValidDocumentation(array $metadata, string $language): bool
+    {
+        $source = $metadata['documentation_source'] ?? 'project';
+        if ($source === 'project') {
+            return true;
+        }
+
+        $id = (int) ($metadata['documentation_' . $source] ?? 0);
+        if ($id < 1 || !in_array($source, ['category', 'article'], true)) {
+            return false;
+        }
+
+        $db    = $this->getDatabase();
+        $query = $db->getQuery(true)
+            ->select('id')
+            ->from($db->quoteName($source === 'category' ? '#__categories' : '#__content'))
+            ->where('id = ' . $id)
+            ->where($db->quoteName('language') . ' IN (' . $db->quote('*') . ', ' . $db->quote($language) . ')');
+
+        if ($source === 'category') {
+            $query->where($db->quoteName('extension') . ' = ' . $db->quote('com_content'));
+        }
+
+        return (bool) $db->setQuery($query)->loadResult();
     }
 
     /**
@@ -272,8 +306,10 @@ class ProjectModel extends AdminModel
         } elseif (is_array($data)) {
             // A failed submit is reloaded from Joomla's edit state. Keep unrelated
             // edits, but never let a stale selection remove newly added members.
-            $item    = $this->getItem();
-            $changed = ($data['relations_mode'] ?? null) !== $item->relations_mode;
+            $item              = $this->getItem();
+            $data['hits']      = $item->hits ?? 0;
+            $data['downloads'] = $item->downloads ?? 0;
+            $changed           = ($data['relations_mode'] ?? null) !== $item->relations_mode;
 
             if ($changed) {
                 $data['relations_mode'] = $item->relations_mode;
@@ -391,6 +427,8 @@ class ProjectModel extends AdminModel
      */
     public function save($data)
     {
+        unset($data['hits'], $data['downloads']);
+
         // Joomla submits an empty string for Use Global. Keep it distinct from an explicit No.
         if (!Factory::getApplication()->getIdentity()->authorise('core.edit.state', 'com_swjprojects')) {
             unset($data['show_noauth']);
@@ -591,7 +629,8 @@ class ProjectModel extends AdminModel
 
                 // Prepare gallery field data
                 if (isset($translate['gallery'])) {
-                    $registry             = new Registry($translate['gallery']);
+                    $values               = (new Registry($translate['gallery']))->toArray();
+                    $registry             = new Registry(ImagesHelper::filterProjectGallery($id, $code, $values));
                     $translate['gallery'] = $registry->toString('json', ['bitmask' => JSON_UNESCAPED_UNICODE]);
                 }
 
@@ -639,6 +678,25 @@ class ProjectModel extends AdminModel
         }
 
         return $id;
+    }
+
+    /** The file is deleted immediately, even when the editor subsequently cancels. */
+    public function removeGalleryEntry(int $id, string $language, string $filename): void
+    {
+        $path  = '$.' . json_encode($filename, JSON_THROW_ON_ERROR);
+        $db    = $this->getDatabase();
+        $query = $db->getQuery(true)
+            ->update($db->quoteName('#__swjprojects_translate_projects'))
+            ->set('gallery = JSON_REMOVE(gallery, :path)')
+            ->where('id = :id')
+            ->where('language = :language')
+            ->where('JSON_VALID(gallery) = 1')
+            ->bind(':id', $id, ParameterType::INTEGER)
+            ->bind(':language', $language)
+            ->bind(':path', $path);
+
+        $db->setQuery($query)->execute();
+        $this->cleanCache();
     }
 
     /**
@@ -741,7 +799,7 @@ class ProjectModel extends AdminModel
         $db->setQuery($query);
         $versions = ArrayHelper::toInteger($db->loadColumn());
 
-        if ($hasVersions = array_intersect($pks, $versions)) {
+        if (array_intersect($pks, $versions)) {
             $pks = array_diff($pks, $versions);
             Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_EMPTY'), 'warning');
         }
@@ -759,9 +817,9 @@ class ProjectModel extends AdminModel
         $db->setQuery($query);
         $documentation = ArrayHelper::toInteger($db->loadColumn());
 
-        if ($hasDocumentation = array_intersect($pks, $documentation)) {
+        if (array_intersect($pks, $documentation)) {
             $pks = array_diff($pks, $documentation);
-            Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_EMPTY'), 'warning');
+            Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_HAS_DOCUMENTATION'), 'warning');
         }
 
         if (empty($pks)) {
@@ -804,6 +862,17 @@ class ProjectModel extends AdminModel
 
             if (!$committed) {
                 $db->transactionRollback(true);
+            }
+        }
+
+        foreach ($pks as $id) {
+            try {
+                $removed = ImagesHelper::deleteProjectImages((int) $id);
+            } catch (\RuntimeException $error) {
+                $removed = false;
+            }
+            if (!$removed) {
+                Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_IMAGES'), 'warning');
             }
         }
 

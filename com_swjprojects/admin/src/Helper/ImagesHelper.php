@@ -242,29 +242,6 @@ class ImagesHelper
                     $images[$name] = $image;
                 }
 
-                // Add empty images
-                foreach ($values as $name => $value) {
-                    if (!isset($images[$name]) && !empty($value['text'])) {
-                        // Prepare image
-                        $image       = new \stdClass();
-                        $image->file = false;
-                        $image->name = $name;
-                        $image->src  = '';
-                        $image->text = $value['text'];
-
-                        // Set ordering
-                        $image->ordering = (!empty($value) && !empty($value['ordering'])) ? $value['ordering'] : 0;
-                        if (empty($image->ordering)) {
-                            $ordering        = $ordering + 1;
-                            $image->ordering = $ordering;
-                        }
-                        $image->ordering = (int) $image->ordering;
-
-                        // Add to images
-                        $images[$name] = $image;
-                    }
-                }
-
                 // Sort images array if don't empty
                 $images = (!empty($images)) ? ArrayHelper::sortObjects($images, 'ordering', 1) : false;
             }
@@ -401,6 +378,67 @@ class ImagesHelper
         return $site . '/' . $folder . '/' . $filename . '?' . $version;
     }
 
+    /** Remove only component-owned images after a permanent project deletion. */
+    public static function deleteProjectImages(int $id): bool
+    {
+        $root = ComponentHelper::getParams('com_swjprojects')->get('images_folder', 'images/swjprojects');
+        $path = Path::clean(JPATH_ROOT . '/' . $root . '/projects/' . $id);
+        if ($id < 1 || !is_dir($path)) {
+            return true;
+        }
+
+        // Do not follow links or a configured path outside this installation.
+        if (realpath($path) !== $path || !str_starts_with($path, JPATH_ROOT . DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+
+        $success = true;
+        foreach (Folder::folders($path, '^[a-zA-Z0-9-]+$', false, true) as $language) {
+            if (is_link($language) || realpath($language) !== $language) {
+                continue;
+            }
+
+            $patterns = [
+                $language . '/gallery' => '^[a-zA-Z0-9]{11}\.[a-zA-Z0-9]+$',
+                $language              => '^(icon|cover|meta|meta_versions|meta_documentation)\.[a-zA-Z0-9]+$',
+            ];
+            foreach ($patterns as $folder => $pattern) {
+                $folder = Path::clean($folder);
+                if (!is_dir($folder) || is_link($folder) || realpath($folder) !== $folder) {
+                    continue;
+                }
+
+                foreach (Folder::files($folder, $pattern, false, true) as $file) {
+                    if (!is_link($file) && self::checkImage($file) && !File::delete($file)) {
+                        $success = false;
+                    }
+                }
+
+                // Preserve unrelated files, including any nested directories.
+                @rmdir($folder);
+            }
+        }
+
+        @rmdir($path);
+
+        return $success;
+    }
+
+    // An older edit form may still contain captions removed by an AJAX request.
+    public static function filterProjectGallery(int $id, string $language, array $values): array
+    {
+        $root = ComponentHelper::getParams('com_swjprojects')->get('images_folder', 'images/swjprojects');
+        $path = Path::clean(JPATH_ROOT . '/' . $root . '/projects/' . $id . '/' . $language . '/gallery');
+
+        if (!$values || !is_dir($path)) {
+            return $values;
+        }
+
+        $names = array_map([File::class, 'stripExt'], Folder::files($path));
+
+        return array_intersect_key($values, array_flip($names));
+    }
+
     /**
      * Method to delete the multiple images.
      *
@@ -421,24 +459,24 @@ class ImagesHelper
         }
 
         // Check folder
+        $hash   = md5($section . '_' . $pk . '_' . $folder . '_' . $language);
         $root   = ComponentHelper::getParams('com_swjprojects')->get('images_folder', 'images/swjprojects');
         $folder = $root . '/' . $section . '/' . $pk . '/' . $language . '/' . $folder;
         $path   = Path::clean(JPATH_ROOT . '/' . $folder);
-        if (!\is_dir($path) && !Folder::create($path)) {
+        if (!\is_dir($path)) {
             return false;
         }
 
-        $current = false;
-        $filter  = '^' . $name . '\.[a-zA-Z]*$';
-        $files   = (\is_dir($path)) ? Folder::files($path, $filter, false) : false;
-        if ($files && !empty($files[0])) {
-            $filename = $files[0];
-            if (self::checkImage($path . '/' . $filename)) {
-                $current = Path::clean($path . '/' . $filename);
-            }
+        $filter = '^' . preg_quote($name, '/') . '\.[a-zA-Z]+$';
+        $files  = Folder::files($path, $filter, false, true);
+
+        if (empty($files[0]) || !self::checkImage($files[0]) || !File::delete($files[0])) {
+            return false;
         }
 
-        return !$current || File::delete($current);
+        unset(self::$_images[$hash]);
+
+        return true;
     }
 
     /**

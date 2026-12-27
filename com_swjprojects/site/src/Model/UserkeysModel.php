@@ -286,6 +286,7 @@ class UserkeysModel extends ListModel
                 ->where($db->quoteName('p.state') . ' = ' . $db->quote(1));
             ViewAccess::restrictCategory($db, $query, 'c');
             ViewAccess::restrict($db, $query, ['p.access']);
+            $query->where('p.visible = 1');
 
             // Join over translates
             $translate = $this->translate;

@@ -47,10 +47,10 @@
 			<option value="rc">COM_SWJPROJECTS_VERSION_TAG_RC</option>
 			<option value="stable">COM_SWJPROJECTS_VERSION_TAG_STABLE</option>
 		</field>
-		<field name="stage" type="text"
+		<field name="stage" type="number" filter="uint" min="0"
 			   label="COM_SWJPROJECTS_VERSION_STAGE"
 			   class="input-mini"
-			   showon="tag:alpha[OR]tag:beta[OR]tag:rc"
+			   showon="tag:dev[OR]tag:alpha[OR]tag:beta[OR]tag:rc"
 			   pattern="^[0-9]+$"/>
 	</fieldset>
 	<fieldset name="file">
@@ -111,6 +111,7 @@
 			   label="COM_SWJPROJECTS_STATISTICS_DOWNLOADS"
 			   class="readonly"
 			   default="0"
+			   filter="unset"
 			   readonly="true"/>
 	</fieldset>
 </form>

@@ -45,7 +45,7 @@ class SwjprojectscategoriesHelper
         } else {
             $direction = $params->get('direction', 1) ? 'DESC' : 'ASC';
             $model->setState('list.direction', $direction);
-            $model->setState('list.ordering', $ordering);
+            $model->setState('list.ordering', 'c.lft');
         }
 
         // Load language

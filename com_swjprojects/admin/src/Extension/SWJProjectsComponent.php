@@ -23,7 +23,6 @@ use Joomla\CMS\Form\Form;
 use Joomla\CMS\HTML\HTMLRegistryAwareTrait;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Schemaorg\SchemaorgServiceInterface;
-use Joomla\Component\SWJProjects\Administrator\Helper\SWJProjectsHelper;
 use Joomla\Component\SWJProjects\Administrator\Service\ProjectRelationMigration;
 use Joomla\Component\SWJProjects\Administrator\Service\ProjectRelations;
 use Psr\Container\ContainerInterface;
@@ -164,7 +163,7 @@ class SWJProjectsComponent extends MVCComponent implements
      */
     public function prepareForm(Form $form, $data)
     {
-        SWJProjectsHelper::onPrepareForm($form, $data);
+        // Keep the public hook for callers. SW JProjects supplies its own category forms.
     }
 
     /**

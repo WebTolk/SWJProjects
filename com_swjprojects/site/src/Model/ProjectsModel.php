@@ -258,7 +258,7 @@ class ProjectsModel extends ListModel
                   );
         }
 
-        VersionResolver::selectLatestVersion($db, $query, $details);
+        VersionResolver::selectRestrictedRelease($db, $query, $details);
 
         // Count over versions for download counter
         $subQuerySumDownloads = $db->getQuery(true);
@@ -351,6 +351,7 @@ class ProjectsModel extends ListModel
     {
         if ($items = parent::getItems()) {
             $projects   = array_filter($items, static fn ($item) => empty($item->is_teaser));
+            VersionResolver::attachLatestVersions($this->getDatabase(), $projects);
             $categories = $projects ? $this->getCategories(
                 implode(
                     ',',

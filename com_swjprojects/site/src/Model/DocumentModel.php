@@ -24,6 +24,7 @@ use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
+use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
@@ -186,7 +187,7 @@ class DocumentModel extends ItemModel
                         . ' ON t_d.id = d.id AND ' . $db->quoteName('t_d.language') . ' = ' . $db->quote($current));
 
                 $query->select(['t_p.title as project_title', 't_p.introtext as project_introtext', 't_p.payment',
-                    't_p.language as project_language'])
+                    't_p.language as project_language', 't_p.metadata as project_metadata'])
                     ->leftJoin($db->quoteName('#__swjprojects_translate_projects', 't_p')
                         . ' ON t_p.id = p.id AND ' . $db->quoteName('t_p.language') . ' = ' . $db->quote($current));
 
@@ -202,20 +203,7 @@ class DocumentModel extends ItemModel
                             . ' ON td_p.id = p.id AND ' . $db->quoteName('td_p.language') . ' = ' . $db->quote($default));
                 }
 
-                // Join over versions for last version
-                $subQuery = $db->getQuery(true)
-                    ->select(['CONCAT(lv.id, ":", lv.alias, "|", CASE WHEN lv.hotfix != 0 THEN CONCAT(lv.major, ".", lv.minor, ".", lv.patch,".", lv.hotfix) ELSE CONCAT(lv.major, ".", lv.minor, ".", lv.patch) END)'])
-                    ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-                    ->where('lv.project_id = p.id')
-                    ->where('lv.state = 1')
-                    ->where($db->quoteName('lv.tag') . ' = ' . $db->quote('stable'))
-                    ->order($db->escape('lv.major') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('lv.minor') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('lv.hotfix') . ' ' . $db->escape('desc'))
-                    ->setLimit(1);
-                ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
-                $query->select('(' . $subQuery->__toString() . ') as last_version');
+                VersionResolver::selectRestrictedRelease($db, $query);
 
                 // Count over versions for download counter
                 $subQuerySumDownloads = $db->getQuery(true);
@@ -230,6 +218,7 @@ class DocumentModel extends ItemModel
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access', 'd.access']);
+                $query->where('p.visible = 1');
                 $published = $this->getState('filter.published', 1);
 
                 if (is_numeric($published)) {
@@ -292,7 +281,9 @@ class DocumentModel extends ItemModel
                 $data->project->introtext     = nl2br($data->project_introtext);
                 $data->project->downloads     = $data->downloads;
                 $data->project->urls          = ProjectLinksHelper::normalizeLinks($data->project_urls);
+                $data->project->metadata      = new Registry($data->project_metadata);
                 $data->project->slug          = $data->pslug;
+                $data->project->cslug         = $data->cslug;
                 $data->project->link          = Route::_(RouteHelper::getProjectRoute($data->pslug, $data->cslug));
                 $data->project->versions      = Route::_(RouteHelper::getVersionsRoute($data->pslug, $data->cslug));
                 $data->project->documentation = Route::_(RouteHelper::getDocumentationRoute($data->pslug, $data->cslug));
@@ -302,7 +293,11 @@ class DocumentModel extends ItemModel
                         break;
                     }
                 }
-                $data->project->download = Route::_(RouteHelper::getDownloadRoute(null, $data->project_id));
+                $data->project->download_type          = $data->download_type;
+                $data->project->has_restricted_release = $data->has_restricted_release ?? false;
+                VersionResolver::attachLatestVersions($db, [$data->project]);
+                $data->last_version = $data->project->last_version;
+                RouteHelper::setProjectDownload($data->project, !empty($data->last_version));
                 $data->project->images   = new Registry();
                 $data->project->images->set(
                     'icon',
@@ -317,7 +312,7 @@ class DocumentModel extends ItemModel
                 $data->project->version = false;
                 if (!empty($data->last_version)) {
                     $data->project->version                                               = new \stdClass();
-                    list($data->project->version->slug, $data->project->version->version) = explode('|', $data->last_version, 2);
+                    list($data->project->version->slug, $data->project->version->version) = explode('|', $data->last_version, 4);
                     list($data->project->version->id, $data->project->version->alias)     = explode(':', $data->project->version->slug, 2);
                     $data->project->version->link                                         = Route::_(RouteHelper::getVersionRoute(
                         $data->project->version->slug,
@@ -328,7 +323,6 @@ class DocumentModel extends ItemModel
 
                 // Set payment
                 $data->payment                = new Registry($data->payment);
-                $data->project->download_type = $data->download_type;
                 if ($data->project->download_type === 'paid' && $this->translates['current'] != $this->translates['default']) {
                     $data->project->default_payment = new Registry($data->default_payment);
                     if (!$data->payment->get('link')) {

@@ -152,6 +152,9 @@ class HtmlView extends BaseHtmlView
         // Add save new button
         if ($canDo->get('core.create')) {
             ToolbarHelper::save2new('version.save2new');
+            if (!$isNew && $canDo->get('core.edit')) {
+                ToolbarHelper::save2copy('version.save2copy');
+            }
         }
 
         // Add cancel button

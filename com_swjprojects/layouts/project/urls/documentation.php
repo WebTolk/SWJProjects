@@ -14,29 +14,12 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
-use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
+use Joomla\Component\SWJProjects\Site\Service\DocumentationLink;
 
-extract($displayData);
+/** @var array{item: object} $displayData */
+$link = DocumentationLink::get($displayData['item']);
 
-/**
- * Layout variables
- * -----------------
- *
- * @var  string $item SW JProject project
- *
- */
-
-$documentationUrl = '';
-
-foreach (ProjectLinksHelper::normalizeLinks($item->urls) as $link) {
-    if ($link['type'] === 'documentation') {
-        $documentationUrl = $link['value'];
-        break;
-    }
-}
-
-if ($item->documentation || $documentationUrl !== '') {
-    $link         = $item->documentation ? $item->documentation : $documentationUrl;
+if ($link !== '') {
     $title        = '<i class="fas fa-file-alt"></i> ' . Text::_('COM_SWJPROJECTS_DOCUMENTATION');
     $link_attribs = [
         'class' => 'btn btn-outline-info me-2 mb-2',

@@ -28,10 +28,15 @@ use Joomla\Registry\Registry;
 use function defined;
 use function explode;
 use function implode;
+use function is_int;
+use function is_string;
+use function preg_match;
 
 class KeyModel extends AdminModel
 {
     use CleanSiteCacheTrait;
+
+    private const MAX_DOWNLOADS = 2147483647;
 
     /**
      * Method to get key data.
@@ -113,6 +118,14 @@ class KeyModel extends AdminModel
             $form->removeField('key_regenerate');
         }
 
+        if ((int) ($data['id'] ?? $this->getState('key.id')) > 0) {
+            $form->setFieldAttribute('limit_count', 'label', 'COM_SWJPROJECTS_KEY_LIMIT_REMAINING');
+            $form->setFieldAttribute('limit_count', 'readonly', 'true');
+            $form->setFieldAttribute('limit_count', 'filter', 'unset');
+        } else {
+            $form->removeField('limit_add');
+        }
+
         return $form;
     }
 
@@ -130,6 +143,9 @@ class KeyModel extends AdminModel
         $data = Factory::getApplication()->getUserState('com_swjprojects.edit.key.data', []);
         if (empty($data)) {
             $data = $this->getItem();
+        } elseif ($id = (int) $this->getState('key.id')) {
+            // A retry only contains submitted fields. Always display the live balance.
+            $data['limit_count'] = $this->getItem($id)->limit_count;
         }
         $this->preprocessData('com_swjprojects.key', $data);
 
@@ -173,6 +189,25 @@ class KeyModel extends AdminModel
             return false;
         }
 
+        $amount = !empty($data['limit']) ? ($data[$isNew ? 'limit_count' : 'limit_add'] ?? 0) : 0;
+        if ($amount === '') {
+            $amount = 0;
+        }
+        if (
+            (!is_int($amount) && !is_string($amount))
+            || !preg_match('/^[0-9]+$/D', (string) $amount)
+            || (int) $amount > self::MAX_DOWNLOADS
+        ) {
+            $this->setError(Text::_('COM_SWJPROJECTS_ERROR_KEY_LIMIT'));
+
+            return false;
+        }
+
+        unset($data['limit_count'], $data['limit_add']);
+        if ($isNew) {
+            $data['limit_count'] = (int) $amount;
+        }
+
         // Prepare projects field data
         if (isset($data['projects'])) {
             $data['projects'] = implode(',', $data['projects']);
@@ -201,13 +236,47 @@ class KeyModel extends AdminModel
             $data['plugins'] = $registry->toString('json', ['bitmask' => JSON_UNESCAPED_UNICODE]);
         }
 
-        if (parent::save($data)) {
-            $id = $this->getState($this->getName() . '.id');
-
-            return $id;
+        if (!$isNew && (int) $amount > 0) {
+            return $this->saveWithTopUp($data, $pk, (int) $amount);
         }
 
-        return false;
+        return parent::save($data) ? $this->getState($this->getName() . '.id') : false;
+    }
+
+    private function saveWithTopUp(array $data, int $id, int $amount)
+    {
+        /** @var DatabaseDriver $db */
+        $db = $this->getDatabase();
+        $db->transactionStart(true);
+        $committed = false;
+        try {
+            // Add to the live balance before Joomla loads the row for the save events.
+            $balance = $db->quoteName('limit_count');
+            $query   = $db->createQuery()
+                ->update($db->quoteName('#__swjprojects_keys'))
+                ->set($balance . ' = ' . $balance . ' + ' . $amount)
+                ->where($db->quoteName('id') . ' = ' . $id)
+                ->where($balance . ' <= ' . (self::MAX_DOWNLOADS - $amount));
+            $db->setQuery($query)->execute();
+            if (!$db->getAffectedRows()) {
+                $this->setError(Text::_('COM_SWJPROJECTS_ERROR_KEY_LIMIT'));
+
+                return false;
+            }
+
+            if (!parent::save($data)) {
+                return false;
+            }
+
+            $db->transactionCommit(true);
+            $committed = true;
+
+            return $id;
+        } finally {
+            if (!$committed) {
+                $db->transactionRollback(true);
+            }
+        }
     }
 
     /**

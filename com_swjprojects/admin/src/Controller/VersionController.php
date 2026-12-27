@@ -12,10 +12,11 @@
 
 namespace Joomla\Component\SWJProjects\Administrator\Controller;
 
-use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Model\VersionModel;
 
 use function defined;
 
@@ -33,6 +34,44 @@ class VersionController extends FormController
     protected $text_prefix = 'COM_SWJPROJECTS_VERSION';
 
     /**
+     * Open a new version with the source translations. No writes until the user saves.
+     */
+    public function copy(): bool
+    {
+        $this->checkToken();
+        $id = (int) ($this->input->post->get('cid', [], 'array')[0] ?? 0);
+
+        if ($id < 1 || !$this->allowEdit(['id' => $id])) {
+            throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+        }
+
+        if (!parent::add()) {
+            return false;
+        }
+
+        /** @var VersionModel $model */
+        $model  = $this->getModel();
+        $source = $model->getItem($id);
+        if (!$source || (int) $source->id !== $id) {
+            throw new \RuntimeException(Text::_('COM_SWJPROJECTS_ERROR_PAGE_NOT_FOUND'), 404);
+        }
+
+        $this->app->setUserState($this->option . '.edit.' . $this->context . '.data', $this->copyData((array) $source));
+
+        return true;
+    }
+
+    private function copyData(array $data): array
+    {
+        $data['id']        = 0;
+        $data['state']     = 0;
+        $data['downloads'] = 0;
+        unset($data['file'], $data['file_delete']);
+
+        return $data;
+    }
+
+    /**
      * Method to reload a record.
      *
      * @param   string  $key     The name of the primary key of the URL variable.
@@ -47,7 +86,8 @@ class VersionController extends FormController
         // Check for request forgeries
         $this->checkToken();
 
-        $app   = Factory::getApplication();
+        $app = $this->app;
+        /** @var VersionModel $model */
         $model = $this->getModel();
         $data  = $this->input->post->get('jform', [], 'array');
 
@@ -138,6 +178,17 @@ class VersionController extends FormController
         $files = $this->input->files->get('jform', '', 'raw');
 
         $data['file_upload'] = (!empty($files['file_upload'])) ? $files['file_upload'] : '';
+
+        if ($this->getTask() === 'save2copy') {
+            $id = $this->input->getInt('id');
+            if ($id < 1 || !$this->allowEdit(['id' => $id]) || !$this->allowAdd()) {
+                throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+            }
+
+            // A validation failure must reopen the new record, never the source.
+            $this->input->set('id', 0);
+            $data = $this->copyData($data);
+        }
 
         $this->input->post->set('jform', $data);
 

@@ -15,26 +15,24 @@ namespace Joomla\Plugin\Content\Swjprojects\Extension;
 use Exception;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
-use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
-use Joomla\Component\Fields\Administrator\Helper\FieldsHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
 use Joomla\Database\DatabaseAwareTrait;
-use Joomla\Database\ParameterType;
 use Joomla\Event\SubscriberInterface;
-use Joomla\Registry\Registry;
 
+use function array_combine;
 use function defined;
-use function explode;
 use function file_exists;
-use function ob_get_clean;
+use function ob_end_clean;
+use function ob_get_contents;
 use function ob_start;
+use function preg_match;
 use function preg_match_all;
+use function preg_replace_callback;
 use function property_exists;
-use function str_replace;
-use function strpos;
+use function stripos;
 
 defined('_JEXEC') or die('Restricted access');
 
@@ -67,12 +65,7 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
     }
 
     /**
-     * Plugin that change short code to project data with specified layout
-     *
-     * @param   string   $context     The context of the content being passed to the plugin.
-     * @param   object   $project     The project object.  Note $project->text is also available
-     * @param   mixed    $params      The project params
-     * @param   integer  $limitstart  The 'page' number
+     * Render project shortcodes using the layout selected for each occurrence.
      *
      * @return  void
      *
@@ -96,56 +89,52 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
             return;
         }
 
-        //Проверка есть ли строка замены в контенте
-        if (strpos($project->text, 'swjproject') === false) {
+        if (stripos($project->text, 'swjproject') === false) {
             return;
         }
 
+        $project->text = preg_replace_callback(
+            '/\{swjprojects\s+([^{}]*)\}/i',
+            fn (array $match): string => $this->renderShortcode($match[1]),
+            $project->text
+        );
 
-        $regex = '/{swjprojects\s(.*?)}/i';
-        preg_match_all($regex, $project->text, $short_codes);
+        $this->doSefLink($project);
+    }
 
-        $i                 = 0;
-        $short_code_params = [];
-
-        foreach ($short_codes[1] as $short_code) {
-            $settings = explode(" ", $short_code);
-
-            foreach ($settings as $param) {
-                $param                        = explode("=", $param);
-                $short_code_params[$param[0]] = $param[1];
-            }
-
-            if (!empty($short_code_params["project_id"])) {
-                $html = '';
-
-                $tmpl = (!empty($short_code_params["tmpl"]) ? $short_code_params["tmpl"] : 'default');
-
-                try {
-                    $insert_project = $this->getProject((int) $short_code_params["project_id"]);
-
-
-                    if ($insert_project) {
-                        ob_start();
-                        if (file_exists(JPATH_SITE . '/plugins/content/swjprojects/tmpl/' . $tmpl . '.php')) {
-                            require JPATH_SITE . '/plugins/content/swjprojects/tmpl/' . $tmpl . '.php';
-                        } else {
-                            require JPATH_SITE . '/plugins/content/swjprojects/tmpl/default.php';
-                        }
-
-                        $html = ob_get_clean();
-                    }
-                } catch (Exception $e) {
-                }
-
-                $project->text = str_replace($short_codes[0][$i], $html, $project->text);
-            } else {
-                return;
-            }
-            $i++;
+    private function renderShortcode(string $settings): string
+    {
+        preg_match_all('/(?:^|\s)(\w+)=([^\s]+)/', $settings, $pairs);
+        $short_code_params = array_combine($pairs[1], $pairs[2]);
+        $id                = (int) ($short_code_params['project_id'] ?? 0);
+        if ($id < 1) {
+            return '';
         }
 
-        $project = $this->doSefLink($project);
+        try {
+            $insert_project = $this->getProject($id);
+        } catch (Exception) {
+            return '';
+        }
+
+        if (!$insert_project) {
+            return '';
+        }
+
+        $folder = JPATH_SITE . '/plugins/content/swjprojects/tmpl/';
+        $tmpl   = $short_code_params['tmpl'] ?? 'default';
+        if (!preg_match('/^[\w-]+$/D', $tmpl) || !file_exists($folder . $tmpl . '.php')) {
+            $tmpl = 'default';
+        }
+
+        ob_start();
+        try {
+            require $folder . $tmpl . '.php';
+
+            return ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
     }
 
     /**
@@ -183,35 +172,17 @@ final class Swjprojects extends CMSPlugin implements SubscriberInterface
     {
         $prefix = $this->getApplication()->getDocument()->getType() === 'feed' ? Uri::root() : '';
 
-        // Replace index.php URI by SEF URI.
-        if (strpos($project->text, 'href="' . $prefix . 'index.php?option=com_swjprojects') !== false) {
-            preg_match_all('#href="' . $prefix . 'index.php\?option=com_swjprojects([^"]+)"#m', $project->text, $matches);
-            $i = 0;
-            foreach ($matches[1] as $urlQueryString) {
-                $uri  = new Uri(Uri::root() . '/index.php?option=com_swjprojects' . $urlQueryString);
-                $view = $uri->getVar('view');
-
-                if ($view == 'project') {
-                    $project_id = $uri->getVar('id');
-                    if ($project_id && strpos($project_id, ':') !== false) {
-                        $id         = explode(':', $project_id);
-                        $project_id = $id[0];
-                    }
-
-                    $cat_id = $uri->getVar('catid');
-                    if ($cat_id && strpos($cat_id, ':') !== false) {
-                        $id         = explode(':', $cat_id);
-                        $cat_id     = $id[0];
-                    }
-
-                    $project->text = str_replace(
-                        $matches[0][$i],
-                        'href="' . $prefix . Route::_(RouteHelper::getProjectRoute($project_id, $cat_id)) . '"',
-                        $project->text
-                    );
-                }
+        $pattern       = '~\bhref=(["\'])(' . preg_quote($prefix, '~') . 'index\.php\?option=com_swjprojects(?:&[^"\']*)?)\1~i';
+        $project->text = preg_replace_callback($pattern, static function (array $match) use ($prefix): string {
+            $uri = new Uri(html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($uri->getVar('view') !== 'project' || (int) $uri->getVar('id') < 1) {
+                return $match[0];
             }
-        }
+
+            $link = RouteHelper::getProjectRoute((int) $uri->getVar('id'), (int) $uri->getVar('catid'));
+
+            return 'href=' . $match[1] . $prefix . Route::_($link) . $match[1];
+        }, $project->text);
 
         return $project;
     }

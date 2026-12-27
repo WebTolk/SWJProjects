@@ -22,6 +22,7 @@ use Joomla\Filesystem\File;
 use SimpleXMLElement;
 
 use function defined;
+use function htmlspecialchars_decode;
 use function is_object;
 use function property_exists;
 use function trim;
@@ -133,29 +134,31 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
         foreach ($data as $item) {
             // Add to updates
             $update = $updates->addChild('update');
-            $update->addChild('name', $item->name);
-            $update->addChild('description', $item->description);
-            $update->addChild('element', $item->element);
-            $update->addChild('type', $item->type);
+            // Assign text directly so SimpleXML escapes literal ampersands exactly once.
+            $update->name        = $item->name;
+            $update->description = $item->description;
+            $update->element     = $item->element;
+            $update->type        = $item->type;
             if ($item->type == 'plugin') {
-                $update->addChild('folder', $item->folder);
+                $update->folder = $item->folder;
             }
-            $update->addChild('client', $item->client);
-            $update->addChild('version', $item->version);
+            $update->client  = $item->client;
+            $update->version = $item->version;
             if (isset($item->security)) {
                 $update->addChild('security', (string) $item->security);
             }
             $this->appendLibraryMaintainerData($update, $item);
 
-            $infourl = $update->addChild('infourl', $site_root . $item->link);
-            $infourl->addAttribute('title', $item->name);
+            // Route::_() in the model already encodes URLs for HTML.
+            $update->infourl = $site_root . htmlspecialchars_decode($item->link);
+            $update->infourl->addAttribute('title', $item->name);
 
             if ($item->file) {
                 $downloads = $update->addChild('downloads');
 
-                $downloadurl = $downloads->addChild('downloadurl', $site_root . $item->download);
-                $downloadurl->addAttribute('type', 'full');
-                $downloadurl->addAttribute('format', File::getExt($item->file));
+                $downloads->downloadurl = $site_root . htmlspecialchars_decode($item->download);
+                $downloads->downloadurl->addAttribute('type', 'full');
+                $downloads->downloadurl->addAttribute('format', File::getExt($item->file));
 
                 $file_path_from_root = $files_root . '/' . $item->id . '/' . $item->file;
                 if (is_file($file_path_from_root)) {
@@ -163,10 +166,10 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
                     $update->addChild('sha384', hash_file('sha384', $file_path_from_root));
                     $update->addChild('sha512', hash_file('sha512', $file_path_from_root));
                 }
-                $update->addChild(
-                    'changelogurl',
-                    $site_root . Route::_(RouteHelper::getJChangelogRoute(null, $item->element))
-                );
+                $changelog = !empty($item->project_id)
+                    ? RouteHelper::getJChangelogRoute($item->project_id)
+                    : RouteHelper::getJChangelogRoute(null, $item->element);
+                $update->changelogurl = $site_root . Route::_($changelog, false);
             }
 
             $tags = $update->addChild('tags');
@@ -208,11 +211,11 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
         $url   = property_exists($maintainer, 'website') ? trim((string) $maintainer->website) : '';
 
         if ($title !== '') {
-            $update->addChild('maintainer', $title);
+            $update->maintainer = $title;
         }
 
         if ($url !== '') {
-            $update->addChild('maintainerurl', $url);
+            $update->maintainerurl = $url;
         }
     }
 
@@ -231,10 +234,10 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
             // Add to changelogs
             $changelog = $changelogs->addChild('changelog');
 
-            $changelog->addChild('element', $item->element);
-            $changelog->addChild('type', $item->type);
-            $changelog->addChild('version', $item->version);
-            $changelog_data = [];
+            $changelog->element = $item->element;
+            $changelog->type    = $item->type;
+            $changelog->version = $item->version;
+            $changelog_data     = [];
 
             foreach ($item->changelog->toObject() as $value) {
                 $value_type                    = (empty($value->type)) ? 'info' : $value->type;
@@ -244,7 +247,7 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
                 foreach ($changelog_data as $key => $value) {
                     $changelog_child = $changelog->addChild($key);
                     foreach ($value as $v) {
-                        $changelog_child->addChild('item', $v);
+                        $changelog_child->addChild('item')[0] = $v;
                     }
                 }
             }
@@ -273,7 +276,7 @@ final class Joomlaserverscheme extends ServerschemePlugin implements SubscriberI
                 $extension->addAttribute('folder', $item->folder);
             }
             $extension->addAttribute('client', $item->client);
-            $extension->addAttribute('detailsurl', $site_root . $item->link);
+            $extension->addAttribute('detailsurl', $site_root . htmlspecialchars_decode($item->link));
             $extension->addAttribute('version', $item->version);
         }
 

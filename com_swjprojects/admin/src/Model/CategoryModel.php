@@ -24,12 +24,14 @@ use Joomla\CMS\Table\Nested;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Registry\Registry;
 use Joomla\String\StringHelper;
 use Joomla\Utilities\ArrayHelper;
 
-use function array_diff;
-use function array_intersect;
+use function array_filter;
+use function array_push;
+use function array_unique;
 use function defined;
 use function file_get_contents;
 use function implode;
@@ -461,31 +463,94 @@ class CategoryModel extends AdminModel
      */
     public function delete(&$pks)
     {
-        $db = $this->getDatabase();
+        $selected = array_unique(array_filter(ArrayHelper::toInteger((array) $pks)));
+        $pks      = [];
+        $branches = $selected ? $this->getDeletionBranches($selected) : [];
+        if (!$branches) {
+            $this->setError(Text::_('COM_SWJPROJECTS_ERROR_CATEGORY_NOT_DELETABLE'));
 
-        // Check projects
-        $query = $db->getQuery(true)
-            ->select('catid')
-            ->from($db->quoteName('#__swjprojects_projects'))
-            ->where('catid IN (' . implode(',', $pks) . ')')
-            ->group('catid');
-        $db->setQuery($query);
-        $projects = ArrayHelper::toInteger($db->loadColumn());
-
-        if ($hasProjects = array_intersect($pks, $projects)) {
-            $pks = array_diff($pks, $projects);
-            Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_CATEGORY_NOT_EMPTY'), 'warning');
+            return false;
         }
 
-        if ($result = parent::delete($pks)) {
-            // Delete translates
-            $query = $db->getQuery(true)
+        /** @var DatabaseDriver $db */
+        $db      = $this->getDatabase();
+        $blocked = [];
+        foreach ($branches as $root => $branch) {
+            if (isset($branch['blocked'])) {
+                $blocked[] = $branch['blocked'];
+                continue;
+            }
+
+            // Nested::delete removes the whole subtree. Dispatch the Joomla delete only once.
+            $ids = [$root];
+            if (!parent::delete($ids)) {
+                return false;
+            }
+
+            $query = $db->createQuery()
                 ->delete($db->quoteName('#__swjprojects_translate_categories'))
-                ->where('id IN (' . implode(',', $pks) . ')');
+                ->whereIn($db->quoteName('id'), $branch['ids']);
             $db->setQuery($query)->execute();
+            array_push($pks, ...$branch['ids']);
         }
 
-        return $result;
+        if (!$pks) {
+            $this->setError(implode(' ', $blocked));
+
+            return false;
+        }
+        foreach ($blocked as $message) {
+            Factory::getApplication()->enqueueMessage($message, 'warning');
+        }
+
+        return true;
+    }
+
+    private function getDeletionBranches(array $selected): array
+    {
+        /** @var DatabaseDriver $db */
+        $db = $this->getDatabase();
+        // Check both representations of additional categories, including legacy rows.
+        // Use the junction's composite key without joining every link to every project.
+        $linked = $db->createQuery()
+            ->select('1')
+            ->from($db->quoteName('#__swjprojects_projects_categories', 'pc'))
+            ->where('pc.project_id = p.id AND pc.category_id = c.id');
+        $query = $db->createQuery()
+            ->select(['c.id', 'c.lft', 'c.rgt', 'MIN(p.id) AS project_id'])
+            ->from($db->quoteName('#__swjprojects_categories', 'c'))
+            ->join('INNER', $db->quoteName('#__swjprojects_categories', 's'), 'c.lft BETWEEN s.lft AND s.rgt')
+            ->join(
+                'LEFT',
+                $db->quoteName('#__swjprojects_projects', 'p'),
+                'p.catid = c.id OR FIND_IN_SET(c.id, p.additional_categories) OR EXISTS (' . $linked . ')'
+            )
+            ->whereIn($db->quoteName('s.id'), $selected)
+            ->where('s.parent_id > 0')
+            ->group(['c.id', 'c.lft', 'c.rgt'])
+            ->order('c.lft ASC');
+
+        $branches = [];
+        $root     = null;
+        $right    = 0;
+        foreach ($db->setQuery($query)->loadObjectList() as $node) {
+            // Selecting a parent and a descendant still produces a single branch.
+            if ($root === null || $node->lft > $right) {
+                $root  = (int) $node->id;
+                $right = (int) $node->rgt;
+            }
+            $branches[$root]['ids'][] = (int) $node->id;
+            if ($node->project_id !== null) {
+                $branches[$root]['blocked'] ??= Text::sprintf(
+                    'COM_SWJPROJECTS_ERROR_CATEGORY_BRANCH_IN_USE',
+                    $root,
+                    $node->project_id,
+                    $node->id
+                );
+            }
+        }
+
+        return $branches;
     }
 
     /**

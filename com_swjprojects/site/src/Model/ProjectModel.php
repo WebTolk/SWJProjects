@@ -23,6 +23,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\MaintainerHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
@@ -38,7 +39,6 @@ use function implode;
 use function is_array;
 use function is_numeric;
 use function nl2br;
-use function property_exists;
 
 class ProjectModel extends ItemModel
 {
@@ -800,7 +800,7 @@ class ProjectModel extends ItemModel
                 // Set ordering
                 VersionResolver::applyLatestVersionOrdering($query, $db, 'v', $includeUnstable);
 
-                $data = $db->setQuery($query)->loadObject();
+                $data = VersionResolver::firstAvailable($db, $query);
                 if (empty($data) || empty($data->id)) {
                     $data = false;
                 } else {
@@ -817,17 +817,7 @@ class ProjectModel extends ItemModel
                     $data->link     = Route::_(RouteHelper::getVersionRoute($data->slug, $data->pslug, $data->cslug));
                     $data->download = Route::_(RouteHelper::getDownloadRoute($data->id));
 
-                    // Set version
-                    $data->version = $data->major . '.' . $data->minor . '.' . $data->patch;
-                    if (property_exists($data, 'hotfix') && !empty($data->hotfix)) {
-                        $data->version .= '.' . $data->hotfix;
-                    }
-                    if ($data->tag_key !== 'stable') {
-                        $data->version .= ' ' . $data->tag_key;
-                        if ($data->tag_key !== 'dev' && !empty($data->stage)) {
-                            $data->version .= $data->stage;
-                        }
-                    }
+                    $data->version = VersionHelper::number($data, ' ');
 
                     // Set changelog
                     $registry        = new Registry($data->changelog);

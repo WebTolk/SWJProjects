@@ -40,7 +40,7 @@ class RouteHelper extends CMSRouteHelper
     public static function setProjectDownload(object $project, bool $hasVersion, bool $byElement = false): void
     {
         $key                     = $project->download_type === 'paid' ? KeysHelper::getUserProjectKey((int) $project->id) : null;
-        $project->can_download   = $key !== null;
+        $project->can_download   = $hasVersion && $key !== null;
         $project->download_login = VersionResolver::shouldPromptGuestLogin(
             $project->download_type,
             $hasVersion,
@@ -50,6 +50,12 @@ class RouteHelper extends CMSRouteHelper
 
         if ($project->download_login) {
             $project->download = self::getProjectLoginLink($project->slug, $project->cslug);
+
+            return;
+        }
+
+        if (!$hasVersion) {
+            $project->download = null;
 
             return;
         }

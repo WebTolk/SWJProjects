@@ -11,6 +11,7 @@
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
 
 /** @var array $displayData */
 $items    = $displayData['items'];
@@ -35,16 +36,7 @@ $task     = $versions ? 'version.edit' : 'project.edit';
             $title = $item->title;
 
             if ($versions) {
-                $title .= ' ' . $item->major . '.' . $item->minor . '.' . $item->patch;
-                if ($item->hotfix) {
-                    $title .= '.' . $item->hotfix;
-                }
-                if ($item->tag !== 'stable') {
-                    $title .= ' ' . $item->tag;
-                    if ($item->tag !== 'dev' && $item->stage) {
-                        $title .= $item->stage;
-                    }
-                }
+                $title .= ' ' . VersionHelper::number($item, ' ');
             }
 
             $title = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');

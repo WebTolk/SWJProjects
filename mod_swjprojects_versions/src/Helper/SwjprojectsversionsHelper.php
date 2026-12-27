@@ -35,6 +35,7 @@ class SwjprojectsversionsHelper
 
         $model->setState('params', Factory::getApplication()->getParams());
         $model->setState('filter.published', 1);
+        $model->setState('filter.visible_projects', true);
         $model->setState('project.id', (int) $params->get('project', 0));
         $model->setState('list.limit', $params->get('limit', 5));
 

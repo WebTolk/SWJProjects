@@ -19,7 +19,8 @@ use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\Component\SWJProjects\Administrator\Service\ProjectRelationMigration;
 
-$user      = Factory::getApplication()->getIdentity();
+$user           = Factory::getApplication()->getIdentity();
+$translateForms = $this->translateForms;
 
 $this->document->getWebAssetManager()
     ->useScript('keepalive')
@@ -31,7 +32,7 @@ $this->document->getWebAssetManager()
     <fieldset class="row title-alias form-vertical mb-3">
         <div class="col-12 col-md-6">
             <?php echo LayoutHelper::render('components.swjprojects.translate.field', [
-                'forms' => $this->translateForms, 'name' => 'title']); ?>
+                'forms' => $translateForms, 'name' => 'title']); ?>
         </div>
         <div class="col-12 col-md-3">
             <?php echo $this->form->renderField('element'); ?>
@@ -53,7 +54,7 @@ $this->document->getWebAssetManager()
                         ); ?>
                     </h3>
                     <?php echo LayoutHelper::render('components.swjprojects.translate.input', [
-                        'forms' => $this->translateForms, 'name' => 'introtext']); ?>
+                        'forms' => $translateForms, 'name' => 'introtext']); ?>
                     <hr>
                     <h3 class="mb-3">
                         <?php echo LayoutHelper::render(
@@ -62,14 +63,14 @@ $this->document->getWebAssetManager()
                         ); ?>
                     </h3>
                     <?php echo LayoutHelper::render('components.swjprojects.translate.input', [
-                        'forms' => $this->translateForms, 'name' => 'fulltext']); ?>
+                        'forms' => $translateForms, 'name' => 'fulltext']); ?>
                 </fieldset>
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
                 <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'payment', Text::_('COM_SWJPROJECTS_PAYMENT')); ?>
                 <fieldset>
                     <?php echo $this->form->renderFieldset('payment'); ?>
                     <?php echo LayoutHelper::render('components.swjprojects.translate.fieldset', [
-                        'forms' => $this->translateForms, 'name' => 'payment']); ?>
+                        'forms' => $translateForms, 'name' => 'payment']); ?>
                 </fieldset>
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
 
@@ -85,6 +86,14 @@ $this->document->getWebAssetManager()
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
 
                 <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'urls', Text::_('COM_SWJPROJECTS_URLS')); ?>
+                <?php foreach ($translateForms as $code => $form) :
+                    $language = $this->escape($code);
+                    ?>
+                    <fieldset data-translate-input data-translate="<?php echo $language; ?>" style="display: none">
+                        <legend><?php echo Text::_('COM_SWJPROJECTS_DOCUMENTATION'); ?> (<?php echo $language; ?>)</legend>
+                        <?php echo $form->renderFieldset('documentation_link'); ?>
+                    </fieldset>
+                <?php endforeach; ?>
                 <fieldset>
                     <?php echo $this->form->renderFieldset('urls'); ?>
                 </fieldset>
@@ -156,7 +165,7 @@ $this->document->getWebAssetManager()
                         </div>
                     <?php else : ?>
                         <?php echo LayoutHelper::render('components.swjprojects.translate.fieldset', [
-                            'forms' => $this->translateForms, 'name' => 'images']); ?>
+                            'forms' => $translateForms, 'name' => 'images']); ?>
                     <?php endif; ?>
                 </fieldset>
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
@@ -169,14 +178,14 @@ $this->document->getWebAssetManager()
                                 <?php echo Text::_('COM_SWJPROJECTS_PROJECT'); ?>
                             </h4>
                             <?php echo LayoutHelper::render('components.swjprojects.translate.fieldset', [
-                                'forms' => $this->translateForms, 'name' => 'metadata_project']); ?>
+                                'forms' => $translateForms, 'name' => 'metadata_project']); ?>
                         </div>
                         <div class="col-6">
                             <h4>
                                 <?php echo Text::_('COM_SWJPROJECTS_VERSIONS'); ?>
                             </h4>
                             <?php echo LayoutHelper::render('components.swjprojects.translate.fieldset', [
-                                'forms' => $this->translateForms, 'name' => 'metadata_versions']); ?>
+                                'forms' => $translateForms, 'name' => 'metadata_versions']); ?>
                         </div>
                     </div>
                     <div class="row">
@@ -185,7 +194,7 @@ $this->document->getWebAssetManager()
                                 <?php echo Text::_('COM_SWJPROJECTS_DOCUMENTATION'); ?>
                             </h4>
                             <?php echo LayoutHelper::render('components.swjprojects.translate.fieldset', [
-                                'forms' => $this->translateForms, 'name' => 'metadata_documentation']); ?>
+                                'forms' => $translateForms, 'name' => 'metadata_documentation']); ?>
                         </div>
                     </div>
                 </fieldset>

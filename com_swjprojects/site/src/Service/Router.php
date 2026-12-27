@@ -318,7 +318,7 @@ class Router extends RouterView
     {
         if (@$query['view'] == 'document') {
             if (!strpos($id, ':')) {
-                $hash = md5('version_' . $id);
+                $hash = md5('document_' . $id);
                 if (!isset($this->_segments[$hash])) {
                     $db      = $this->db;
                     $dbquery = $db->getQuery(true)
@@ -398,7 +398,7 @@ class Router extends RouterView
     public function getProjectsId($segment, $query)
     {
         if (!empty($segment)) {
-            $hash = md5('projects_' . $segment);
+            $hash = md5('projects_' . (int) $query['id'] . '_' . $segment);
             if (!isset($this->_ids[$hash])) {
                 $db      = $this->db;
                 $dbquery = $db->getQuery(true)
@@ -430,7 +430,7 @@ class Router extends RouterView
     public function getProjectId($segment, $query)
     {
         if (!empty($segment)) {
-            $hash = md5('project_' . $segment);
+            $hash = md5('project_' . (int) $query['id'] . '_' . $segment);
             if (!isset($this->_ids[$hash])) {
                 $db      = $this->db;
                 $dbquery = $db->getQuery(true)
@@ -481,7 +481,7 @@ class Router extends RouterView
     public function getVersionId($segment, $query)
     {
         if (!empty($segment)) {
-            $hash = md5('version_' . $segment);
+            $hash = md5('version_' . (int) $query['id'] . '_' . $segment);
             if (!isset($this->_ids[$hash])) {
                 $db      = $this->db;
                 $dbquery = $db->getQuery(true)
@@ -532,7 +532,7 @@ class Router extends RouterView
     public function getDocumentId($segment, $query)
     {
         if (!empty($segment)) {
-            $hash = md5('document_' . $segment);
+            $hash = md5('document_' . (int) $query['id'] . '_' . $segment);
             if (!isset($this->_ids[$hash])) {
                 $db      = $this->db;
                 $dbquery = $db->getQuery(true)

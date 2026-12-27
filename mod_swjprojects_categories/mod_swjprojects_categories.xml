@@ -30,7 +30,7 @@
 						type="list"
 						label="MOD_SWJPROJECTS_FIELD_ORDERING_LABEL"
 						description="MOD_SWJPROJECTS_FIELD_ORDERING_DESC"
-						default="list.ordering"
+						default="c.lft"
 						validate="options"
 				>
 					<option value="c.lft">MOD_SWJPROJECTS_FIELD_ORDERING_ORDERING</option>

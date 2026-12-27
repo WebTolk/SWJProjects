@@ -16,6 +16,9 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\QueryInterface;
 
@@ -34,28 +37,61 @@ final class VersionResolver
         return $downloadType === 'free' && !$hasAccessibleRelease && $hasRestrictedRelease;
     }
 
-    /** Select only the accessible release, using the same policy as project downloads. */
-    public static function selectLatestVersion(DatabaseInterface $db, QueryInterface $query, string $projectAlias = 'p'): void
+    /** Rows are already ordered and access-filtered by the caller. */
+    private static function candidates(DatabaseInterface $db, QueryInterface $query): iterable
     {
-        $subQuery = $db->getQuery(true);
-        $version  = $subQuery->concatenate(['lv.major', 'lv.minor', 'lv.patch'], '.');
-        $hotfix   = 'CASE WHEN lv.hotfix != 0 THEN ' . $subQuery->concatenate([$db->quote('.'), 'lv.hotfix'])
-            . ' ELSE ' . $db->quote('') . ' END';
-        $stage = 'CASE WHEN lv.tag != ' . $db->quote('dev') . ' AND lv.stage != 0 THEN '
-            . $subQuery->concatenate([$db->quote(''), 'lv.stage']) . ' ELSE ' . $db->quote('') . ' END';
-        $tag = 'CASE WHEN lv.tag != ' . $db->quote('stable') . ' THEN '
-            . $subQuery->concatenate([$db->quote(' '), 'lv.tag', $stage]) . ' ELSE ' . $db->quote('') . ' END';
-        $subQuery->select($subQuery->concatenate(['lv.id', $db->quote(':'), 'lv.alias', $db->quote('|'),
-            $version, $hotfix, $tag, $db->quote('|'), 'lv.tag', $db->quote('|'), 'lv.stage']))
-            ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-            ->where('lv.project_id = ' . $db->quoteName($projectAlias . '.id'))
-            ->where('lv.state = 1');
-        self::applyLatestVersionSelection($subQuery, $db, 'lv');
-        $subQuery->setLimit(1);
-        ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
-        $query->select('(' . $subQuery->__toString() . ') as last_version');
+        $db->setQuery($query);
 
-        self::selectRestrictedRelease($db, $query, $projectAlias);
+        // DatabaseInterface does not require the driver's lazy iterator.
+        return $db instanceof DatabaseDriver ? $db->getIterator() : $db->loadObjectList();
+    }
+
+    public static function firstAvailable(DatabaseInterface $db, QueryInterface $query): ?object
+    {
+        foreach (self::candidates($db, $query) as $version) {
+            if (VersionArchive::find((int) $version->id) !== null) {
+                return $version;
+            }
+        }
+
+        return null;
+    }
+
+    /** Fetch candidates once for the current page, skipping missing archives without crossing access levels. */
+    public static function latestByProject(DatabaseInterface $db, array $projectIds, ?bool $includeUnstable = null): array
+    {
+        if (!$projectIds) {
+            return [];
+        }
+
+        $query = $db->getQuery(true)
+            ->select('v.id, v.project_id, v.alias, v.major, v.minor, v.patch, v.hotfix, v.tag, v.stage')
+            ->from($db->quoteName('#__swjprojects_versions', 'v'))
+            ->whereIn('v.project_id', array_map('intval', $projectIds))
+            ->where('v.state = 1');
+        ViewAccess::restrict($db, $query, ['v.access']);
+        self::applyLatestVersionSelection($query, $db, 'v', $includeUnstable);
+
+        $latest = [];
+        foreach (self::candidates($db, $query) as $row) {
+            if (!isset($latest[$row->project_id]) && VersionArchive::find((int) $row->id) !== null) {
+                $latest[$row->project_id] = $row;
+            }
+        }
+
+        return $latest;
+    }
+
+    public static function attachLatestVersions(DatabaseInterface $db, array $projects): void
+    {
+        $versions = self::latestByProject($db, array_column($projects, 'id'));
+        foreach ($projects as $project) {
+            $version = $versions[$project->id] ?? null;
+            // Keep the existing field format for template overrides.
+            $project->last_version = $version ? implode('|', [
+                $version->id . ':' . $version->alias, VersionHelper::number($version, ' '), $version->tag, $version->stage,
+            ]) : null;
+        }
     }
 
     /** Guests need only an existence flag, never metadata from an inaccessible release. */

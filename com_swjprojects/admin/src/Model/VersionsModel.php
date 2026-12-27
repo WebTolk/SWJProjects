@@ -14,14 +14,13 @@ namespace Joomla\Component\SWJProjects\Administrator\Model;
 
 defined('_JEXEC') or die;
 
-use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
 
 use function defined;
 use function implode;
 use function is_numeric;
-use function property_exists;
 use function str_replace;
 use function stripos;
 use function substr;
@@ -69,20 +68,8 @@ class VersionsModel extends ListModel
                 // Set project title
                 $item->project_title = (empty($item->project_title)) ? $item->project_element : $item->project_title;
 
-                // Set version & title
-                $item->version = $item->major . '.' . $item->minor . '.' . $item->patch;
-                if (property_exists($item, 'hotfix') && !empty($item->hotfix)) {
-                    $item->version .= '.' . $item->hotfix;
-                }
-                $item->title = $item->project_title . ' ' . $item->version;
-                if ($item->tag !== 'stable') {
-                    $item->version .= ' ' . $item->tag;
-                    $item->title .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag);
-                    if ($item->tag !== 'dev' && !empty($item->stage)) {
-                        $item->version .= $item->stage;
-                        $item->title .= ' ' . $item->stage;
-                    }
-                }
+                $item->version = VersionHelper::number($item, ' ');
+                $item->title   = VersionHelper::title($item);
             }
         }
 

@@ -341,7 +341,7 @@ class DocumentModel extends AdminModel
         $checkAlias = $this->getTable();
         $checkAlias->load(['alias' => $alias, 'project_id' => $data['project_id']]);
         if (!empty($checkAlias->id) && ($checkAlias->id != $pk || $isNew)) {
-            $alias = $this->generateNewAlias($alias);
+            $alias = $this->generateNewAlias($alias, (int) $data['project_id']);
             Factory::getApplication()->enqueueMessage(Text::_('COM_SWJPROJECTS_ERROR_ALIAS_EXIST'), 'warning');
         }
         $data['alias'] = $alias;

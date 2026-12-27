@@ -22,11 +22,8 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\Component\SWJProjects\Site\Model\DownloadModel;
 
 use function defined;
-use function file_get_contents;
-use function filesize;
 use function implode;
 use function ob_end_clean;
-use function strlen;
 
 class HtmlView extends BaseHtmlView
 {
@@ -59,25 +56,40 @@ class HtmlView extends BaseHtmlView
             throw new \Exception(implode('\n', $errors), 500);
         }
 
-        $content = @file_get_contents($this->file->path);
-        if ($content === false || $content === '' || strlen($content) !== @filesize($this->file->path)) {
+        // Verify the whole file before debiting. php://temp spills large downloads to disk.
+        $source = @fopen($this->file->path, 'rb');
+        if (!$source) {
             throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_FILE_NOT_FOUND'), 404);
         }
 
-        // A failed admission must still be able to return an ordinary error response.
-        $model->setDownload();
+        $stream = fopen('php://temp/maxmemory:2097152', 'w+b');
+        try {
+            $size = fstat($source)['size'] ?? 0;
+            if (!$stream || $size < 1 || stream_copy_to_stream($source, $stream) !== $size || !rewind($stream)) {
+                throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_FILE_NOT_FOUND'), 404);
+            }
 
-        /** @var SiteApplication $app */
-        $app = Factory::getApplication();
+            // A failed admission must still be able to return an ordinary error response.
+            $model->setDownload();
+            /** @var SiteApplication $app */
+            $app = Factory::getApplication();
+            while (ob_get_level() > 0 && @ob_end_clean()) {
+                // Remove nested output buffers before streaming.
+            }
 
-        ob_end_clean();
-        $app->clearHeaders();
-        $app->setHeader('Cache-Control', 'private, no-store', true);
-        $app->setHeader('Content-Type', $this->file->type, true);
-        $app->setHeader('Content-Disposition', 'attachment; filename=' . $this->file->name . ';', true);
-        $app->sendHeaders();
+            $app->clearHeaders();
+            $app->setHeader('Cache-Control', 'private, no-store', true);
+            $app->setHeader('Content-Type', $this->file->type, true);
+            $app->setHeader('Content-Disposition', 'attachment; filename=' . $this->file->name . ';', true);
+            $app->sendHeaders();
 
-        echo $content;
+            fpassthru($stream);
+        } finally {
+            fclose($source);
+            if ($stream) {
+                fclose($stream);
+            }
+        }
 
         // Close application
         $app->close();

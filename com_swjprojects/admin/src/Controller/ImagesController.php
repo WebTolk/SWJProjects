@@ -19,6 +19,7 @@ use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Response\JsonResponse;
 use Joomla\CMS\Session\Session;
 use Joomla\Component\SWJProjects\Administrator\Helper\ImagesHelper;
+use Joomla\Component\SWJProjects\Administrator\Model\ProjectModel;
 use Joomla\Registry\Registry;
 
 use function defined;
@@ -238,9 +239,17 @@ class ImagesController extends BaseController
         $filename = $this->input->getCmd('filename');
         $this->checkImageEditAccess($section, $pk);
 
-        // Delete images
-        return ($result = ImagesHelper::deleteImages($section, $pk, $folder, $language, $filename)) ? $this->setResponse($result)
-            : $this->setResponse($result, Text::_('COM_SWJPROJECTS_ERROR_IMAGE_NOT_DELETED'), true);
+        if (!ImagesHelper::deleteImages($section, $pk, $folder, $language, $filename)) {
+            return $this->setResponse(false, Text::_('COM_SWJPROJECTS_ERROR_IMAGE_NOT_DELETED'), true);
+        }
+
+        if ($section === 'projects' && $folder === 'gallery') {
+            /** @var ProjectModel $project */
+            $project = $this->getModel('Project', 'Administrator', ['ignore_request' => true]);
+            $project->removeGalleryEntry($pk, $language, $filename);
+        }
+
+        return $this->setResponse(true);
     }
 
     private function checkImageEditAccess(?string $section, int $pk): void

@@ -16,6 +16,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Table\Table;
+use Joomla\Component\SWJProjects\Administrator\Traits\ProtectCounterTrait;
 use Joomla\Database\DatabaseDriver;
 
 use function defined;
@@ -23,6 +24,8 @@ use function str_contains;
 
 class KeysTable extends Table
 {
+    use ProtectCounterTrait;
+
     /**
      * Constructor.
      *
@@ -47,7 +50,8 @@ class KeysTable extends Table
             }
         }
 
-        $stored = parent::store($updateNulls);
+        $stored = $this->storeWithoutCounter('limit_count', $updateNulls);
+
         if (!$stored && str_contains((string) $this->getError(), 'uniq_swjprojects_key')) {
             // Another writer may have saved the candidate after the lookup.
             // Do not display the duplicate value from the database error.

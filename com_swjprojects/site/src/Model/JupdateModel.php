@@ -21,11 +21,14 @@ use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Router\Route;
 use Joomla\Component\SWJProjects\Administrator\Helper\ServerschemeHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
 use Joomla\Component\SWJProjects\Administrator\Traits\CacheAwareTrait;
 use Joomla\Component\SWJProjects\Site\Helper\MaintainerHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
+use Joomla\Component\SWJProjects\Site\Service\UpdateDownload;
+use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
-use Joomla\Filesystem\Folder;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
@@ -34,7 +37,6 @@ use function implode;
 use function is_array;
 use function is_numeric;
 use function md5;
-use function property_exists;
 use function str_replace;
 
 defined('_JEXEC') or die;
@@ -171,7 +173,19 @@ class JUpdateModel extends BaseDatabaseModel
             return ($pk > 0) ? $this->getProjectData($pk) : $this->getCollectionData();
         }
 
-        $hash = md5(serialize(['jupdate-security', $pk, $this->getState('download.key'), ViewAccess::levels(), $this->translates['current']]));
+        // Cached XML must respect a disabled server and changes to the project visibility.
+        if ($pk > 0) {
+            $this->checkUpdateServer($pk);
+        }
+
+        $hash = md5(serialize([
+            'jupdate-archives',
+            $pk,
+            $this->_updateServer[$pk]->visible ?? null,
+            $this->getState('download.key'),
+            ViewAccess::levels(),
+            $this->translates['current'],
+        ]));
         if (!isset($this->_data[$hash])) {
             $cache = $this->getCache(['cacheTimeout' => $this->cacheTimeout]);
 
@@ -282,6 +296,7 @@ class JUpdateModel extends BaseDatabaseModel
                 // Join over the projects
                 $query->select([
                     $db->quoteName('p.id', 'project_id'),
+                    $db->quoteName('p.visible', 'project_visible'),
                     $db->quoteName('p.catid', 'catid'),
                     $db->quoteName('p.alias', 'project_alias'),
                     $db->quoteName('p.element', 'project_element'),
@@ -360,18 +375,17 @@ class JUpdateModel extends BaseDatabaseModel
                           ->where('c.state IN (' . $published . ')');
                 }
 
-                // Add the list ordering clause
-                $query->order($db->escape('major') . ' ' . $db->escape('desc'))
-                      ->order($db->escape('minor') . ' ' . $db->escape('desc'))
-                      ->order($db->escape('patch') . ' ' . $db->escape('desc'))
-                      ->order($db->escape('hotfix') . ' ' . $db->escape('desc'))
-                      ->order($db->escape('stability') . ' ' . $db->escape('desc'))
-                      ->order($db->escape('stage') . ' ' . $db->escape('desc'));
-
-                $db->setQuery($query);
-
-                $items          = $db->loadObjectList();
-                $files_root     = $this->filesPath['versions'];
+                VersionResolver::applyLatestVersionOrdering($query, $db, 'v', true);
+                $items = [];
+                foreach ($db->setQuery($query)->loadObjectList() as $item) {
+                    $archive = VersionArchive::find((int) $item->id);
+                    if ($archive === null) {
+                        continue;
+                    }
+                    $item->file  = basename($archive);
+                    $item->files = [$item->file];
+                    $items[]     = $item;
+                }
                 $securityLevels = $this->getSecurityLevels(array_column($items, 'id'));
 
                 foreach ($items as $item) {
@@ -392,31 +406,17 @@ class JUpdateModel extends BaseDatabaseModel
                     $item->slug     = $item->id . ':' . $item->alias;
                     $item->pslug    = $item->project_id . ':' . $item->project_alias;
                     $item->cslug    = $item->category_id . ':' . $item->category_alias;
-                    $item->link     = Route::_(RouteHelper::getVersionRoute($item->slug, $item->pslug, $item->cslug));
-                    $item->download = Route::_(
-                        RouteHelper::getDownloadRoute(
-                            $item->id,
-                            null,
-                            $item->project_element,
-                            $download_key
-                        )
-                    );
-
-                    // Set version & name
-                    $item->version = $item->major . '.' . $item->minor . '.' . $item->patch;
-                    if (property_exists($item, 'hotfix') && !empty($item->hotfix)) {
-                        $item->version .= '.' . $item->hotfix;
+                    $item->link     = Route::_($item->project_visible
+                        ? RouteHelper::getVersionRoute($item->slug, $item->pslug, $item->cslug)
+                        : RouteHelper::getJChangelogRoute($item->project_id));
+                    $download = RouteHelper::getDownloadRoute($item->id, null, $item->project_element, $download_key);
+                    if (!$item->project_visible) {
+                        $download .= '&update_signature=' . UpdateDownload::signature((int) $item->project_id, (int) $item->id);
                     }
-                    $item->name = $item->project_title . ' ' . $item->version;
-                    if ($item->tag !== 'stable') {
-                        $item->version .= '-' . $item->tag;
-                        $item->name .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag);
+                    $item->download = Route::_($download);
 
-                        if ($item->tag !== 'dev' && !empty($item->stage)) {
-                            $item->version .= $item->stage;
-                            $item->name .= ' ' . $item->stage;
-                        }
-                    }
+                    $item->version = VersionHelper::number($item);
+                    $item->name    = VersionHelper::title($item);
 
                     // Set description
                     $item->description = StringHelper::truncate($item->project_introtext, 150, false, false);
@@ -456,14 +456,6 @@ class JUpdateModel extends BaseDatabaseModel
                     } elseif ($client === 1) {
                         $item->client = 'administrator';
                     }
-                    // Set files format
-                    $item->files = Folder::files(
-                        path:$files_root . DIRECTORY_SEPARATOR . $item->id,
-                        filter:'download',
-                        recurse: false
-                    );
-                    // Set file
-                    $item->file = (!empty($item->files)) ? $item->files[0] : false;
                 }
 
                 $scheme_config = [
@@ -547,7 +539,7 @@ class JUpdateModel extends BaseDatabaseModel
             try {
                 $db    = $this->getDatabase();
                 $query = $db->getQuery(true)
-                            ->select('p.id')
+                            ->select('p.id, p.visible')
                             ->from($db->quoteName('#__swjprojects_projects', 'p'))
                             ->leftJoin($db->quoteName('#__swjprojects_categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('p.catid'))
                             ->where($db->quoteName('p.id') . ' = ' . $db->quote((int) $pk))
@@ -569,13 +561,13 @@ class JUpdateModel extends BaseDatabaseModel
                           ->where($db->quoteName('c.state') . ' IN (' . $published . ')');
                 }
 
-                $data = $db->setQuery($query)->loadResult();
+                $data = $db->setQuery($query)->loadObject();
 
                 if (empty($data)) {
                     throw new ResourceNotFound(Text::_('COM_SWJPROJECTS_ERROR_PROJECT_NOT_FOUND'), 404);
                 }
 
-                $this->_updateServer[$pk] = true;
+                $this->_updateServer[$pk] = $data;
             } catch (Exception $e) {
                 if ($e->getCode() == 404) {
                     throw new ResourceNotFound(Text::_($e->getMessage()), $e->getCode());
@@ -658,22 +650,6 @@ class JUpdateModel extends BaseDatabaseModel
                           );
                 }
 
-                // Join over versions for last version
-                $subQuery = $db->createQuery()
-                               ->select(
-                                   ['CASE WHEN lv.hotfix != 0 THEN CONCAT(lv.major, ".", lv.minor, ".", lv.patch,".", lv.hotfix) ELSE CONCAT(lv.major, ".", lv.minor, ".", lv.patch) END']
-                               )
-                               ->from($db->quoteName('#__swjprojects_versions', 'lv'))
-                               ->where($db->quoteName('lv.project_id') . ' = ' . $db->quoteName('p.id'))
-                               ->where($db->quoteName('lv.state') . ' = ' . $db->quote(1))
-                               ->order($db->escape('lv.major') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.minor') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.patch') . ' ' . $db->escape('desc'))
-                               ->order($db->escape('lv.hotfix') . ' ' . $db->escape('desc'))
-                               ->setLimit(1);
-                ViewAccess::restrict($db, $subQuery, ['lv.access'], false);
-                $query->select('(' . $subQuery->__toString() . ') as version');
-
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
@@ -694,7 +670,15 @@ class JUpdateModel extends BaseDatabaseModel
 
                 $items = $db->setQuery($query)->loadObjectList() ?? [];
                 if (!empty($items)) {
-                    foreach ($items as &$item) {
+                    // Joomla filters prereleases on the client. Keep all stages in the collection.
+                    $versions = VersionResolver::latestByProject($db, array_column($items, 'id'), true);
+                    foreach ($items as $index => $item) {
+                        if (!isset($versions[$item->id])) {
+                            unset($items[$index]);
+                            continue;
+                        }
+                        $item->version = VersionHelper::number($versions[$item->id]);
+
                         // Set default translates data
                         if ($this->translates['current'] != $this->translates['default']) {
                             $item->title = (empty($item->title)) ? $item->default_title : $item->title;

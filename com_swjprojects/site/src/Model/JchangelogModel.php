@@ -20,7 +20,9 @@ use Joomla\CMS\MVC\Controller\Exception\ResourceNotFound;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\Component\SWJProjects\Administrator\Helper\ServerschemeHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
 use Joomla\Component\SWJProjects\Administrator\Traits\CacheAwareTrait;
+use Joomla\Component\SWJProjects\Site\Service\VersionResolver;
 use Joomla\Component\SWJProjects\Site\Service\ViewAccess;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
@@ -31,7 +33,6 @@ use function implode;
 use function is_array;
 use function is_numeric;
 use function md5;
-use function property_exists;
 use function str_replace;
 
 defined('_JEXEC') or die;
@@ -143,7 +144,7 @@ class JchangelogModel extends BaseDatabaseModel
             return $this->getExtensionData($pk);
         }
 
-        $hash = md5(serialize(['changelog', $pk, ViewAccess::levels(), Factory::getApplication()->getLanguage()->getTag()]));
+        $hash = md5(serialize(['changelog-stages', $pk, ViewAccess::levels(), Factory::getApplication()->getLanguage()->getTag()]));
 
         if (!isset($this->_data[$hash])) {
             $cache = $this->getCache(['cacheTimeout' => $this->cacheTimeout]);
@@ -267,6 +268,7 @@ class JchangelogModel extends BaseDatabaseModel
                         'v_t.changelog',
                         'v_t.language',
                         'p.joomla as project_joomla',
+                        'p.element as project_element',
                         'p.update_server',
                     ])
                     ->from($db->quoteName('#__swjprojects_versions', 'v'))
@@ -298,10 +300,7 @@ class JchangelogModel extends BaseDatabaseModel
                 }
 
                 // Add the list ordering clause
-                $query->order($db->escape('major') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('minor') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('patch') . ' ' . $db->escape('desc'))
-                    ->order($db->escape('hotfix') . ' ' . $db->escape('desc'));
+                VersionResolver::applyLatestVersionOrdering($query, $db, 'v', true);
 
                 $db->setQuery($query);
                 $items = $db->loadObjectList();
@@ -311,17 +310,8 @@ class JchangelogModel extends BaseDatabaseModel
                 }
 
                 foreach ($items as $item) {
-                    // Set version & name
-                    $item->version = $item->major . '.' . $item->minor . '.' . $item->patch;
-                    if (property_exists($item, 'hotfix') && !empty($item->hotfix)) {
-                        $item->version .= '.' . $item->hotfix;
-                    }
-                    if ($item->tag !== 'stable') {
-                        $item->version .= '-' . $item->tag;
-                        if ($item->tag !== 'dev' && !empty($item->stage)) {
-                            $item->version .= $item->stage;
-                        }
-                    }
+                    $item->version = VersionHelper::number($item);
+
                     // Set joomla
                     $item->project_joomla = new Registry($item->project_joomla);
 
@@ -329,7 +319,7 @@ class JchangelogModel extends BaseDatabaseModel
                     $item->type = $item->project_joomla->get('type', 'file');
 
                     // Set element
-                    $item->element = $item->project_joomla->get('element');
+                    $item->element = $item->project_joomla->get('element', $item->project_element);
 
                     if ($item->type == 'plugin') {
                         $item->element = str_replace([$item->project_joomla->get('folder') . '_', 'plg_'], '', $item->element);

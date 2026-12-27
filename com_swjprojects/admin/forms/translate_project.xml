@@ -49,6 +49,22 @@
 		</fields>
 	</fieldset>
 	<fields name="metadata">
+		<fieldset name="documentation_link" addfieldprefix="Joomla\Component\Content\Administrator\Field">
+			<field name="documentation_source" type="list" default="project" validate="options"
+				   label="COM_SWJPROJECTS_DOCUMENTATION_SOURCE">
+				<option value="project">COM_SWJPROJECTS_DOCUMENTATION_DEFAULT</option>
+				<option value="category">COM_SWJPROJECTS_DOCUMENTATION_CATEGORY</option>
+				<option value="article">COM_SWJPROJECTS_DOCUMENTATION_ARTICLE</option>
+			</field>
+			<field name="documentation_category" type="category" extension="com_content"
+				   label="COM_SWJPROJECTS_DOCUMENTATION_CATEGORY" language="*,[translate]"
+				   showon="documentation_source:category" filter="uint">
+				<option value="0">JGLOBAL_SELECT_AN_OPTION</option>
+			</field>
+			<field name="documentation_article" type="modal_article"
+				   label="COM_SWJPROJECTS_DOCUMENTATION_ARTICLE" select="true" clear="true"
+				   showon="documentation_source:article" filter="uint"/>
+		</fieldset>
 		<fieldset name="metadata_project">
 			<field name="title" type="text" label="COM_SWJPROJECTS_META_TITLE"/>
 			<field name="description" type="textarea"

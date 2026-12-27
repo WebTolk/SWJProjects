@@ -15,12 +15,15 @@ namespace Joomla\Component\SWJProjects\Administrator\Table;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Table\Table;
+use Joomla\Component\SWJProjects\Administrator\Traits\ProtectCounterTrait;
 use Joomla\Database\DatabaseDriver;
 
 use function defined;
 
 class VersionsTable extends Table
 {
+    use ProtectCounterTrait;
+
     /**
      * Constructor.
      *
@@ -34,5 +37,10 @@ class VersionsTable extends Table
 
         // Set the alias since the column is called state
         $this->setColumnAlias('published', 'state');
+    }
+
+    public function store($updateNulls = false)
+    {
+        return $this->storeWithoutCounter('downloads', $updateNulls);
     }
 }

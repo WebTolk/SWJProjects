@@ -83,11 +83,13 @@
 			   label="COM_SWJPROJECTS_STATISTICS_DOWNLOADS"
 			   class="readonly"
 			   default="0"
+			   filter="unset"
 			   readonly="true"/>
 		<field name="hits" type="text"
 			   label="COM_SWJPROJECTS_STATISTICS_HITS"
 			   class="readonly"
 			   default="0"
+			   filter="unset"
 			   readonly="true"/>
 	</fieldset>
 	<fieldset name="joomla" label="COM_SWJPROJECTS_JOOMLA">

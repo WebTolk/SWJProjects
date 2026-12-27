@@ -14,8 +14,8 @@ namespace Joomla\Component\SWJProjects\Administrator\Field;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Field\ListField;
-use Joomla\CMS\Language\Text;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
 use Joomla\Database\DatabaseInterface;
 
 use function defined;
@@ -54,7 +54,7 @@ class VersionsField extends ListField
         if ($this->_options === null) {
             $db    = Factory::getContainer()->get(DatabaseInterface::class);
             $query = $db->getQuery(true)
-                ->select(['v.id', 'v.major', 'v.minor', ' v.patch', 'v.tag', 'v.stage'])
+                ->select(['v.id', 'v.major', 'v.minor', 'v.patch', 'v.hotfix', 'v.tag', 'v.stage'])
                 ->from($db->quoteName('#__swjprojects_versions', 'v'));
 
             // Join over the projects
@@ -81,20 +81,7 @@ class VersionsField extends ListField
                 // Set project title
                 $item->project_title = (empty($item->project_title)) ? $item->project_element : $item->project_title;
 
-                // Set version & name
-                $item->title = $item->project_title . ' ' . $item->major;
-                if (!empty($item->minor) || !empty($item->patch)) {
-                    $item->title .= '.' . $item->minor;
-                }
-                if (!empty($item->patch)) {
-                    $item->title .= '.' . $item->patch;
-                }
-                if ($item->tag !== 'stable') {
-                    $item->title .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag);
-                    if ($item->tag !== 'dev' && !empty($item->stage)) {
-                        $item->title .= ' ' . $item->stage;
-                    }
-                }
+                $item->title = VersionHelper::title($item);
 
                 // Add option
                 $option        = new \stdClass();

@@ -14,45 +14,14 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Language\Text;
 
-extract($displayData);
+/** @var array{item: object} $displayData */
+$item = $displayData['item'];
+$type = $item->joomla ? $item->joomla->get('type') : '';
 
-/**
- * Layout variables
- * -----------------
- *
- * @var  string $item SW JProject project
- *
- */
+if (!in_array($type, ['component', 'file', 'language', 'library', 'module', 'package', 'plugin', 'template'], true)) {
+    return;
+}
 
-if ($item->joomla && !empty($item->joomla->get('type'))) : ?>
-    <?php if ($item->joomla->get('type') == "component") : ?>
-        <span class="badge bg-light text-dark"
-              title="Component">Comp</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "file") : ?>
-        <span class="badge bg-light  text-dark " title="Joomla File">File</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "language") : ?>
-        <span class="badge bg-light  text-dark "
-              title="Joomla language">Lang</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "plugin") : ?>
-        <span class="badge bg-light text-dark " title="Joomla Plugin">Plg</span>
-    <?php endif; ?>
-
-    <?php if ($item->joomla->get('type') == "module") : ?>
-        <span class="badge bg-light text-dark " title="Joomla Module">Mod</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "package") : ?>
-        <span class="badge bg-light text-dark "
-              title="Joomla Package">Pack</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "template") : ?>
-        <span class="badge bg-light text-dark "
-              title="Joomla Template">Tpl</span>
-    <?php endif; ?>
-    <?php if ($item->joomla->get('type') == "library") : ?>
-        <span class="badge bg-light text-dark "
-              title="Joomla Library">Lib</span>
-    <?php endif; ?>
-<?php endif; ?>
+$label = htmlspecialchars(Text::_('COM_SWJPROJECTS_JOOMLA_TYPE_' . strtoupper($type)), ENT_QUOTES, 'UTF-8');
+?>
+<span class="badge bg-light text-dark" title="<?php echo $label; ?>"><?php echo $label; ?></span>

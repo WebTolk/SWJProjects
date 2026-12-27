@@ -244,6 +244,7 @@ class DocumentationModel extends ListModel
         // Filter by published state
         ViewAccess::restrictCategory($db, $query, 'c');
         ViewAccess::restrict($db, $query, ['p.access', 'd.access']);
+        $query->where('p.visible = 1');
         $published = $this->getState('filter.published', 1);
 
         if (is_numeric($published)) {
@@ -384,7 +385,7 @@ class DocumentationModel extends ListModel
                             . ' ON td_p.id = p.id AND ' . $db->quoteName('td_p.language') . ' = ' . $db->quote($default));
                 }
 
-                VersionResolver::selectLatestVersion($db, $query);
+                VersionResolver::selectRestrictedRelease($db, $query);
 
                 // Count over versions for download counter
                 $subQuerySumDownloads = $db->getQuery(true);
@@ -399,6 +400,7 @@ class DocumentationModel extends ListModel
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
+                $query->where('p.visible = 1');
                 $published = $this->getState('filter.published');
                 if (is_numeric($published)) {
                     $query->where('p.state = ' . (int) $published)
@@ -476,6 +478,7 @@ class DocumentationModel extends ListModel
                 $data->cslug         = ($data->category) ? $data->category->slug : $data->catid;
                 $data->link          = Route::_(RouteHelper::getProjectRoute($data->slug, $data->cslug));
                 $data->versions      = Route::_(RouteHelper::getVersionsRoute($data->slug, $data->cslug));
+                VersionResolver::attachLatestVersions($db, [$data]);
                 RouteHelper::setProjectDownload($data, !empty($data->last_version));
                 $data->documentation = Route::_(RouteHelper::getDocumentationRoute($data->slug, $data->cslug));
                 foreach ($data->urls as $link) {

@@ -26,6 +26,7 @@ $wa = $this->document->getWebAssetManager();
 $wa->registerAndUseStyle('com_swjprojects.admin.css', 'com_swjprojects/admin-j4.min.css', ['key' => 'auto', 'relative' => true]);
 
 $user      = Factory::getApplication()->getIdentity();
+$canCopy   = $user->authorise('core.create', 'com_swjprojects') && $user->authorise('core.edit', 'com_swjprojects');
 $listOrder = $this->escape($this->state->get('list.ordering'));
 $listDirn  = $this->escape($this->state->get('list.direction'));
 
@@ -153,6 +154,13 @@ $columns = 9;
                                     <a <?php echo ($link) ? 'href="' . $link . '"' : 'disable'; ?>>
                                         <strong><?php echo $item->title; ?></strong>
                                     </a>
+                                    <?php if ($canCopy) : ?>
+                                        <button type="button" class="btn btn-sm btn-link js-grid-item-action"
+                                                data-item-id="cb<?php echo $i; ?>" data-item-task="version.copy">
+                                            <span class="icon-copy" aria-hidden="true"></span>
+                                            <?php echo Text::_('JTOOLBAR_DUPLICATE'); ?>
+                                        </button>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="d-none d-md-table-cell">
                                     <?php echo $this->escape($item->project_title); ?>

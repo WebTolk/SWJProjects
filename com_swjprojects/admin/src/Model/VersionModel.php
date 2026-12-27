@@ -22,6 +22,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Joomla\CMS\Table\Table;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
 use Joomla\Component\SWJProjects\Administrator\Traits\CleanSiteCacheTrait;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
@@ -60,6 +61,21 @@ class VersionModel extends AdminModel
      * @since  1.0.0
      */
     protected $_project = null;
+
+    public function publish(&$pks, $value = 1)
+    {
+        if ((int) $value === 1) {
+            foreach ((array) $pks as $id) {
+                if (VersionArchive::find((int) $id) === null) {
+                    $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_ARCHIVE'));
+
+                    return false;
+                }
+            }
+        }
+
+        return parent::publish($pks, $value);
+    }
 
     /**
      * Method to get project data.
@@ -135,10 +151,7 @@ class VersionModel extends AdminModel
                 if ($item->hotfix == 0) {
                     unset($item->hotfix);
                 }
-                // Check file
-                $path       = ComponentHelper::getParams('com_swjprojects')->get('files_folder') .
-                    DIRECTORY_SEPARATOR . 'versions' . DIRECTORY_SEPARATOR . $item->id;
-                $item->file = (!empty(Folder::files(path: $path, filter:'download', recurse: false)));
+                $item->file = VersionArchive::find((int) $item->id) !== null;
             }
         }
 
@@ -321,6 +334,8 @@ class VersionModel extends AdminModel
                     $data->project_id = $projectId;
                 }
             }
+        } elseif (is_array($data)) {
+            $data['downloads'] = $this->getItem()->downloads ?? 0;
         }
 
         $this->preprocessData('com_swjprojects.version', $data);
@@ -341,15 +356,20 @@ class VersionModel extends AdminModel
      */
     public function save($data)
     {
-        $pk    = (!empty($data['id'])) ? $data['id'] : (int) $this->getState($this->getName() . '.id');
-        $table = $this->getTable();
-        $isNew = true;
-
-        // Load the row if saving an existing item
-        if ($pk > 0) {
-            $table->load($pk);
-            $isNew = false;
+        $pk = (int) ($data['id'] ?? $this->getState($this->getName() . '.id'));
+        if ($pk === 0) {
+            $data['downloads'] = 0;
+            $data['state'] ??= 0;
+        } else {
+            unset($data['downloads']);
         }
+
+        // Check the same version tuple that will be stored, including hidden fields.
+        $data['stage']  = $data['tag'] === 'stable' ? 0 : (int) ($data['stage'] ?? 0);
+        $data['major']  = (int) $data['major'];
+        $data['minor']  = (int) $data['minor'];
+        $data['patch']  = (int) $data['patch'];
+        $data['hotfix'] = (int) ($data['hotfix'] ?? 0);
 
         // Check version is already exist
         $checkVersion = $this->getTable();
@@ -362,21 +382,29 @@ class VersionModel extends AdminModel
             'tag'        => $data['tag'],
             'stage'      => $data['stage'],
         ]);
-        if (!empty($checkVersion->id) && ($checkVersion->id != $pk || $isNew)) {
+        if (!empty($checkVersion->id) && (int) $checkVersion->id !== $pk) {
             $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_EXIST'));
+
+            return false;
+        }
+
+        $file   = $data['file_upload'] ?? [];
+        $upload = !empty($file['tmp_name']);
+        if ($upload && (!empty($file['error']) || !is_uploaded_file($file['tmp_name']) || !filesize($file['tmp_name']))) {
+            $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_ARCHIVE'));
+
+            return false;
+        }
+
+        $state = $data['state'] ?? ($pk ? $this->getItem($pk)->state : 0);
+        if ((int) $state === 1 && !$upload && (!empty($data['file_delete']) || VersionArchive::find($pk) === null)) {
+            $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_ARCHIVE'));
 
             return false;
         }
 
         // Prepare stability field data
         $data['stability'] = array_search($data['tag'], ['dev', 'alpha', 'beta', 'rc', 'stable']);
-
-        // Prepare stage field data
-        $data['stage']  = ($data['tag'] !== 'stable' && $data['tag'] !== 'dev') ? $data['stage'] : 0;
-        $data['major']  = (int) $data['major'];
-        $data['minor']  = (int) $data['minor'];
-        $data['patch']  = (int) $data['patch'];
-        $data['hotfix'] = (!empty($data['hotfix'])) ? (int) $data['hotfix'] : 0;
 
         // Prepare alias field data
         $alias = $data['major'] . '-' . $data['minor'] . '-' . $data['patch'];
@@ -386,7 +414,7 @@ class VersionModel extends AdminModel
 
         if ($data['tag'] !== 'stable') {
             $alias .= '-' . $data['tag'];
-            if ($data['tag'] !== 'dev' && !empty($data['stage'])) {
+            if (!empty($data['stage'])) {
                 $alias .= '-' . $data['stage'];
             }
         }
@@ -452,9 +480,6 @@ class VersionModel extends AdminModel
                 $db->insertObject('#__swjprojects_translate_versions', $translate);
             }
 
-            $db->transactionCommit(true);
-            $committed = true;
-
             // Check file folder
             $path = ComponentHelper::getParams('com_swjprojects')->get('files_folder') . '/versions/' . $id;
             if (!is_dir($path)) {
@@ -463,18 +488,30 @@ class VersionModel extends AdminModel
 
             // Remove old files
             $files = Folder::files($path, 'download', false, true);
-            if ((!empty($data['file_upload']['tmp_name']) || !empty($data['file_delete'])) && !empty($files)) {
-                foreach ($files as $file) {
-                    File::delete($file);
+            if (($upload || !empty($data['file_delete'])) && !empty($files)) {
+                foreach ($files as $oldFile) {
+                    File::delete($oldFile);
                 }
             }
 
             // Upload new file
-            $file = $data['file_upload'];
-            if (!empty($file['tmp_name'])) {
+            if ($upload) {
                 $name = 'download.' . File::getExt($file['name']);
-                File::upload($file['tmp_name'], $path . '/' . $name, false, true);
+                if (!File::upload($file['tmp_name'], $path . '/' . $name, false, true)) {
+                    $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_ARCHIVE'));
+
+                    return false;
+                }
             }
+
+            if ((int) $state === 1 && VersionArchive::find($id) === null) {
+                $this->setError(Text::_('COM_SWJPROJECTS_ERROR_VERSION_ARCHIVE'));
+
+                return false;
+            }
+
+            $db->transactionCommit(true);
+            $committed = true;
 
             return $id;
         } finally {

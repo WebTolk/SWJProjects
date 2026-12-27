@@ -22,6 +22,8 @@ use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Router\Route;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
 use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
+use Joomla\Component\SWJProjects\Administrator\Helper\VersionHelper;
+use Joomla\Component\SWJProjects\Administrator\Service\VersionArchive;
 use Joomla\Component\SWJProjects\Site\Helper\ImagesHelper;
 use Joomla\Component\SWJProjects\Site\Helper\KeysHelper;
 use Joomla\Component\SWJProjects\Site\Helper\RouteHelper;
@@ -269,6 +271,7 @@ class VersionsModel extends ListModel
         // Filter by published state
         ViewAccess::restrictCategory($db, $query, 'c');
         ViewAccess::restrict($db, $query, ['p.access', 'v.access']);
+        $query->where('p.visible = 1');
         $published = $this->getState('filter.published');
         if (is_numeric($published)) {
             $query->where('v.state = ' . (int) $published)
@@ -332,12 +335,13 @@ class VersionsModel extends ListModel
                 $downloadKey        = $item->download_type === 'paid' ? KeysHelper::getUserProjectKey(
                     (int) $item->project_id
                 ) : null;
-                $item->can_download = $downloadKey !== null;
+                $item->has_archive  = VersionArchive::find((int) $item->id) !== null;
+                $item->can_download = $item->has_archive && $downloadKey !== null;
                 $item->slug         = $item->id . ':' . $item->alias;
                 $item->pslug        = $item->project_id . ':' . $item->project_alias;
                 $item->cslug        = $item->category_id . ':' . $item->category_alias;
                 $item->link         = Route::_(RouteHelper::getVersionRoute($item->slug, $item->pslug, $item->cslug));
-                $item->download     = Route::_(RouteHelper::getDownloadRoute($item->id, null, null, $downloadKey));
+                $item->download     = $item->has_archive ? Route::_(RouteHelper::getDownloadRoute($item->id, null, null, $downloadKey)) : null;
 
                 // Set version
                 $item->version          = new \stdClass();
@@ -348,21 +352,9 @@ class VersionsModel extends ListModel
                 $item->version->hotfix  = $item->hotfix;
                 $item->version->tag     = $item->tag_key;
                 $item->version->stage   = $item->stage;
-                $item->version->version = $item->major . '.' . $item->minor . '.' . $item->patch;
-                if ($item->hotfix > 0) {
-                    $item->version->version .= '.' . $item->hotfix;
-                }
-                $item->version->title = $item->project_title . ' ' . $item->version->version;
-                if ($item->tag_key !== 'stable') {
-                    $item->version->version .= ' ' . $item->tag_key;
-                    $item->version->title .= ' ' . Text::_('COM_SWJPROJECTS_VERSION_TAG_' . $item->tag_key);
-
-                    if ($item->tag_key !== 'dev' && !empty($item->stage)) {
-                        $item->version->version .= $item->stage;
-                        $item->version->title .= ' ' . $item->stage;
-                    }
-                }
-                $item->version->string = $item->project_element . ' ' . $item->version->version;
+                $item->version->version = VersionHelper::number($item, ' ');
+                $item->version->title   = VersionHelper::title($item);
+                $item->version->string  = $item->project_element . ' ' . $item->version->version;
 
                 // Set title
                 $item->title = $item->version->title;
@@ -479,7 +471,7 @@ class VersionsModel extends ListModel
                           );
                 }
 
-                VersionResolver::selectLatestVersion($db, $query);
+                VersionResolver::selectRestrictedRelease($db, $query);
 
                 // Count over versions for download counter
                 $subQuerySumDownloads = $db->getQuery(true);
@@ -494,6 +486,7 @@ class VersionsModel extends ListModel
                 // Filter by published state
                 ViewAccess::restrictCategory($db, $query, 'c');
                 ViewAccess::restrict($db, $query, ['p.access']);
+                $query->where('p.visible = 1');
                 $published = $this->getState('filter.published');
                 if (is_numeric($published)) {
                     $query->where('p.state = ' . (int) $published)
@@ -578,6 +571,7 @@ class VersionsModel extends ListModel
                 $data->cslug         = ($data->category) ? $data->category->slug : $data->catid;
                 $data->link          = Route::_(RouteHelper::getProjectRoute($data->slug, $data->cslug));
                 $data->versions      = Route::_(RouteHelper::getVersionsRoute($data->slug, $data->cslug));
+                VersionResolver::attachLatestVersions($db, [$data]);
                 RouteHelper::setProjectDownload($data, !empty($data->last_version));
                 $data->documentation = (!$data->documentation) ? false :
                     Route::_(RouteHelper::getDocumentationRoute($data->slug, $data->cslug));

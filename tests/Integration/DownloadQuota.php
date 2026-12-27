@@ -93,8 +93,32 @@ try {
     };
 
     $paidUrl = $routes['paid'] . '&download_key=' . $token;
+    $db->query("UPDATE {$tables}projects SET visible=0, update_server=1 WHERE id=$paid");
+    $expect($paidUrl, 404, 'hidden version with a valid key');
+    $expect($paidUrl . '&update_signature=bad', 404, 'invalid update signature');
+    $expect($url . "/?option=com_swjprojects&view=download&project_id=$paid&download_key=$token", 404, 'hidden project');
+    $expect($url . "/?option=com_swjprojects&view=download&element=paid$token&download_key=$token", 404, 'hidden element');
+    $check($quota() === 1 && $downloads($paidVersion) === 0, 'hidden links leave both counters intact');
+    $db->query("UPDATE {$tables}projects SET visible=1 WHERE id=$paid");
     $expect($routes['free'] . '&download_key=' . $token, 200, 'free with a paid key');
     $check($downloads($freeVersion) === 1 && $quota() === 1, 'free download leaves quota intact');
+    $missing = $insert('versions', 'project_id, state, tag, major', "$free,1,'stable',2");
+    $empty   = $insert('versions', 'project_id, state, tag, major', "$free,1,'stable',3");
+    $dir     = $params->files_folder . '/versions/' . $empty;
+    if (!mkdir($dir)) {
+        throw new RuntimeException('Cannot create an empty version directory.');
+    }
+    $files['empty'] = $dir . '/download.zip';
+    file_put_contents($files['empty'], '');
+    $base = $url . '/?option=com_swjprojects&view=download&';
+    $expect($base . 'project_id=' . $free, 200, 'project falls back to the last available release');
+    $expect($base . 'element=free' . $token, 200, 'element falls back to the last available release');
+    $expect($base . 'version_id=' . $missing, 404, 'no fallback for a specific missing version');
+    $expect($base . 'version_id=' . $empty, 404, 'no fallback for a specific empty version');
+    $check(
+        $downloads($freeVersion) === 3 && $downloads($missing) === 0 && $downloads($empty) === 0,
+        'only the delivered release is counted'
+    );
     $expect($routes['paid'], 403, 'no licence');
     $expect($paidUrl . 'invalid', 403, 'invalid key');
     $db->query("UPDATE {$tables}keys SET state=0 WHERE id=$key");

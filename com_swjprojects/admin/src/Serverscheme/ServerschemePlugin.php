@@ -12,6 +12,7 @@
 
 namespace Joomla\Component\SWJProjects\Administrator\Serverscheme;
 
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 
 use function defined;
@@ -26,12 +27,12 @@ abstract class ServerschemePlugin extends CMSPlugin
      */
     protected string $scheme = 'collection';
     /**
-     * @var
+     * @var string
      * @since 2.5.0
      */
     protected string $mimeType = '';
     /**
-     * @var
+     * @var string
      * @since 2.5.0
      */
     protected string $charset = '';
@@ -128,7 +129,7 @@ abstract class ServerschemePlugin extends CMSPlugin
      */
     public function getName(): string
     {
-        return $this->name;
+        return Text::_($this->name);
     }
 
     /**

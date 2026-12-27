@@ -21,7 +21,7 @@ use Joomla\CMS\Language\Text;
  */
 $item     = $displayData['item'];
 $compact  = !empty($displayData['compact']);
-$download = !empty($item->can_download) || $item->download_type === 'free';
+$download = !empty($item->download) && (!empty($item->can_download) || $item->download_type === 'free');
 
 if ($download) {
     $link  = $item->download;
