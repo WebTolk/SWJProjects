@@ -105,6 +105,49 @@ class ProjectLinksHelper
         return self::normalizeLegacyMap($links);
     }
 
+    /** A translated documentation destination takes precedence over the shared one. */
+    public static function forLanguage($links, string $language): array
+    {
+        $visible    = [];
+        $translated = false;
+        foreach (self::normalizeLinks($links) as $link) {
+            if (isset($link['language']) && $link['language'] !== $language) {
+                continue;
+            }
+
+            if ($link['type'] === 'documentation' && isset($link['language'])) {
+                $translated = true;
+            }
+            $visible[] = $link;
+        }
+
+        if (!$translated) {
+            return $visible;
+        }
+
+        return array_values(array_filter(
+            $visible,
+            static fn (array $link): bool => $link['type'] !== 'documentation' || isset($link['language'])
+        ));
+    }
+
+    /** Convert the pre-dev6 documentation setting when a project is opened for editing. */
+    public static function translatedDocumentation(array $metadata, string $language): ?array
+    {
+        $source = $metadata['documentation_source'] ?? 'project';
+        if (!in_array($source, ['category', 'article'], true)) {
+            return null;
+        }
+
+        return [
+            'type'     => 'documentation',
+            'title'    => '',
+            'source'   => $source,
+            $source    => (int) ($metadata['documentation_' . $source] ?? 0),
+            'language' => $language,
+        ];
+    }
+
     /**
      * Convert links to JSON using the typed list shape.
      *
@@ -213,7 +256,7 @@ class ProjectLinksHelper
      *
      * @since  2.7.0
      */
-    protected static function normalizeLink($link): ?array
+    public static function normalizeLink($link): ?array
     {
         if (is_object($link)) {
             $link = (array) $link;
@@ -223,19 +266,33 @@ class ProjectLinksHelper
             return null;
         }
 
-        $type  = self::normalizeCode($link['type'] ?? '');
-        $title = trim((string) ($link['title'] ?? ''));
-        $value = trim((string) ($link['value'] ?? ''));
-
-        if ($type === '' || $value === '') {
+        $type   = self::normalizeCode($link['type'] ?? '');
+        $source = $type === 'documentation' ? ($link['source'] ?? 'url') : 'url';
+        if ($type === '' || !in_array($source, ['url', 'category', 'article'], true)) {
             return null;
         }
 
-        return [
-            'type'  => $type,
-            'title' => $title,
-            'value' => $value,
-        ];
+        // Hidden subform controls are posted too. Only persist the selected destination.
+        $row = ['type' => $type, 'title' => trim((string) ($link['title'] ?? ''))];
+        if ($source === 'url') {
+            $row['value'] = trim((string) ($link['value'] ?? ''));
+            if ($row['value'] === '') {
+                return null;
+            }
+        } else {
+            $row['source'] = $source;
+            $row[$source]  = (int) ($link[$source] ?? 0);
+            if ($row[$source] < 1) {
+                return null;
+            }
+        }
+
+        $language = $link['language'] ?? '*';
+        if ($type === 'documentation' && $language !== '*' && $language !== '') {
+            $row['language'] = $language;
+        }
+
+        return $row;
     }
 
     /**

@@ -17,13 +17,12 @@ use Joomla\CMS\Language\Text;
 use Joomla\Component\SWJProjects\Site\Service\DocumentationLink;
 
 /** @var array{item: object} $displayData */
-$link = DocumentationLink::get($displayData['item']);
-
-if ($link !== '') {
-    $title        = '<i class="fas fa-file-alt"></i> ' . Text::_('COM_SWJPROJECTS_DOCUMENTATION');
+foreach ($displayData['documentationLinks'] ?? DocumentationLink::resolved($displayData['item']) as $row) {
+    $label        = $row['title'] !== '' ? $row['title'] : 'COM_SWJPROJECTS_DOCUMENTATION';
+    $title        = '<i class="fas fa-file-alt"></i> ' . htmlspecialchars(Text::_($label), ENT_QUOTES, 'UTF-8');
     $link_attribs = [
         'class' => 'btn btn-outline-info me-2 mb-2',
     ];
 
-    echo HTMLHelper::link($link, $title, $link_attribs);
+    echo HTMLHelper::link($row['url'], $title, $link_attribs);
 }

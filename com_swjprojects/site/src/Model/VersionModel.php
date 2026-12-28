@@ -181,6 +181,7 @@ class VersionModel extends ItemModel
                     'p.element as project_element',
                     'p.download_type',
                     'p.urls as project_urls',
+                    'p.params as project_params',
                     'p.joomla',
                     'p.catid',
                     'p.additional_categories',
@@ -352,8 +353,10 @@ class VersionModel extends ItemModel
                 $data->project->title         = (!empty($data->project_title)) ? $data->project_title : $data->project_alias;
                 $data->project->alias         = $data->project_alias;
                 $data->project->elemet        = $data->project_element;
+                $data->project->element       = $data->project_element;
+                $data->project->params        = new Registry($data->project_params);
                 $data->project->introtext     = nl2br($data->project_introtext);
-                $data->project->urls          = ProjectLinksHelper::normalizeLinks($data->project_urls);
+                $data->project->urls          = ProjectLinksHelper::forLanguage($data->project_urls, (string) TranslationHelper::getCurrent());
                 $data->project->metadata      = new Registry($data->project_metadata);
                 $data->project->slug          = $data->pslug;
                 $data->project->link          = Route::_(RouteHelper::getProjectRoute($data->pslug, $data->cslug));

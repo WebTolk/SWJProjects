@@ -15,6 +15,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\Component\SWJProjects\Administrator\Helper\ProjectLinksHelper;
+use Joomla\Component\SWJProjects\Site\Service\DocumentationLink;
 
 extract($displayData);
 
@@ -33,6 +34,7 @@ $buttons = [
     'downloadorbuy' => true,
     'versions'      => true,
     'documentation' => true,
+    'agentprompt'   => true,
 ];
 
 $linkTypes = ProjectLinksHelper::getTypes();
@@ -75,11 +77,16 @@ if ($buttons['versions']) {
     echo $this->sublayout('versions', $displayData);
 }
 
+if ($buttons['documentation'] || $buttons['agentprompt']) {
+    $displayData['documentationLinks'] = DocumentationLink::resolved($item);
+}
+
 if ($buttons['documentation']) {
     echo $this->sublayout('documentation', $displayData);
 }
 
 $linkTypesByCode = [];
+$relatedLinks    = [];
 
 foreach ($linkTypes as $type) {
     $code = (string) ($type['code'] ?? '');
@@ -96,7 +103,7 @@ $link_attribs = [
 if ($urls = ProjectLinksHelper::normalizeLinks($item->urls)) {
     foreach ($urls as $link) {
         $txt = $link['type'];
-        $url = $link['value'];
+        $url = $link['value'] ?? '';
 
         if (empty($url) || $txt == 'documentation' || empty($buttons[$txt])) {
             continue;
@@ -104,6 +111,9 @@ if ($urls = ProjectLinksHelper::normalizeLinks($item->urls)) {
 
         $type      = $linkTypesByCode[$txt] ?? [];
         $title     = trim((string) ($link['title'] ?? ''));
+        if (($type['value_type'] ?? 'url') === 'url') {
+            $relatedLinks[] = ['title' => $title !== '' ? $title : $txt, 'url' => $url];
+        }
         $title     = $title !== '' ? $title : (string) ($type['title'] ?? $txt);
         $iconClass = trim((string) ($type['icon_class'] ?? ''));
         $text      = ($iconClass !== '' ? '<i class="' . $iconClass . '"></i> ' : '') . Text::_($title);
@@ -114,4 +124,9 @@ if ($urls = ProjectLinksHelper::normalizeLinks($item->urls)) {
 
         echo HTMLHelper::link($url, $text, $link_attribs);
     }
+}
+
+if ($buttons['agentprompt']) {
+    $displayData['relatedLinks'] = $relatedLinks;
+    echo $this->sublayout('agentprompt', $displayData);
 }

@@ -1,0 +1,17 @@
+.swj-agent-prompt {
+  position: fixed;
+  width: min(24rem, 100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  margin: 0;
+  color: var(--bs-body-color, CanvasText);
+  background: var(--bs-body-bg, Canvas);
+  inset: auto;
+}
+
+.swj-agent-prompt::backdrop {
+  background: rgb(0 0 0 / 8%);
+}
+
+.swj-agent-prompt textarea {
+  resize: none;
+}

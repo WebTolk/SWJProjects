@@ -553,7 +553,7 @@ class VersionsModel extends ListModel
                 }
 
                 // Set urls
-                $data->urls = ProjectLinksHelper::normalizeLinks($data->urls);
+                $data->urls = ProjectLinksHelper::forLanguage($data->urls, (string) TranslationHelper::getCurrent());
 
                 // Set images
                 $data->images = new Registry();

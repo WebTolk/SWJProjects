@@ -418,7 +418,7 @@ class ProjectsModel extends ListModel
                 }
 
                 // Set urls
-                $item->urls = ProjectLinksHelper::normalizeLinks($item->urls);
+                $item->urls = ProjectLinksHelper::forLanguage($item->urls, (string) TranslationHelper::getCurrent());
 
                 // Set images
                 $item->images = new Registry();

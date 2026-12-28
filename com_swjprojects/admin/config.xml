@@ -100,6 +100,23 @@
 			<option value="0">JNO</option>
 		</field>
 	</fieldset>
+	<fieldset name="ai_prompt" label="COM_SWJPROJECTS_AI_PROMPT">
+		<field name="ai_prompt" type="textarea" rows="18" class="w-100" filter="raw"
+			   label="COM_SWJPROJECTS_AI_PROMPT_DEFAULT"
+			   description="COM_SWJPROJECTS_AI_PROMPT_DEFAULT_DESC">
+			<!-- Used once by the installer. Joomla restores a field default even after an intentional clear. -->
+			<initial>Help me get started with {title}.
+
+Review the project page and the relevant documentation below. Explain what this project does and how it can help with my goal. If my goal or environment is unclear, ask me what you need to know.
+
+Check the requirements and compatibility. If installation or configuration is needed, use the official instructions and confirm with me before making changes. Show a practical first example and explain how to verify that it works.
+
+{resources}</initial>
+		</field>
+		<field name="ai_prompt_tokens" type="note"
+			   label="COM_SWJPROJECTS_AI_PROMPT_TOKENS"
+			   description="COM_SWJPROJECTS_AI_PROMPT_TOKENS_DESC"/>
+	</fieldset>
 	<fieldset name="keys" label="COM_SWJPROJECTS_PARAMS_KEYS"
 			  addfieldpath="/administrator/components/com_swjprojects/models/fields">
 		<field name="key_length" type="list"

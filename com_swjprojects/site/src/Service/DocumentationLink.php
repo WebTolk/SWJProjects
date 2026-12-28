@@ -2,7 +2,7 @@
 
 /**
  * @package       SW JProjects
- * @version       2.9.0-dev1
+ * @version       2.9.0-dev6
  * @Author        Sergey Tolkachyov
  * @copyright     Copyright (c) 2018 - 2026 Sergey Tolkachyov. All rights reserved.
  * @license       GNU/GPL3 http://www.gnu.org/licenses/gpl-3.0.html
@@ -24,36 +24,62 @@ use Joomla\Component\SWJProjects\Administrator\Helper\TranslationHelper;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 
-/** Resolves the button without changing the project's own documentation routes. */
+/** Keep earlier per-translation destinations active until the project is saved. */
 final class DocumentationLink
 {
+    public static function rows(object $project): array
+    {
+        $metadata = $project->metadata ?? [];
+        $metadata = $metadata instanceof Registry ? $metadata : new Registry($metadata);
+        $legacy   = ProjectLinksHelper::translatedDocumentation($metadata->toArray(), '*');
+        if ($legacy !== null) {
+            return [$legacy];
+        }
+
+        $links = array_filter(
+            ProjectLinksHelper::normalizeLinks($project->urls ?? []),
+            static fn (array $link): bool => $link['type'] === 'documentation'
+        );
+
+        if (!$links && !empty($project->documentation)) {
+            $links[] = ['value' => $project->documentation, 'title' => ''];
+        }
+
+        return array_values($links);
+    }
+
     public static function get(object $project): string
     {
-        $metadata = $project->metadata ?? null;
-        if (!$metadata instanceof Registry) {
-            $metadata = new Registry($metadata);
-        }
+        return self::url(self::rows($project)[0] ?? []);
+    }
 
-        $source = $metadata->get('documentation_source');
-        if (in_array($source, ['category', 'article'], true)) {
-            return self::content($source, (int) $metadata->get('documentation_' . $source));
-        }
-
-        if (!empty($project->documentation)) {
-            return $project->documentation;
-        }
-
-        foreach (ProjectLinksHelper::normalizeLinks($project->urls ?? []) as $link) {
-            if ($link['type'] === 'documentation') {
-                return $link['value'];
+    /** Resolve once for both the buttons and the agent prompt. */
+    public static function resolved(object $project): array
+    {
+        $links = [];
+        foreach (self::rows($project) as $row) {
+            $url = self::url($row);
+            if ($url !== '') {
+                $links[] = ['title' => $row['title'] ?? '', 'url' => $url];
             }
         }
 
-        return '';
+        return $links;
     }
 
-    private static function content(string $source, int $id): string
+    /** Resolve each selected target independently, with the current visitor's viewing access. */
+    public static function url(array $link): string
     {
+        $source = $link['source'] ?? 'url';
+        if ($source === 'url') {
+            return $link['value'] ?? '';
+        }
+
+        if (!in_array($source, ['category', 'article'], true)) {
+            return '';
+        }
+
+        $id = (int) ($link[$source] ?? 0);
         if ($id < 1 || !ComponentHelper::isEnabled('com_content')) {
             return '';
         }

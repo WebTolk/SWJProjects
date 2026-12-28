@@ -174,7 +174,7 @@ class DocumentModel extends ItemModel
 
                 // Join over the projects
                 $query->select(['p.id as project_id', 'p.alias as project_alias', 'p.element as project_element',
-                    'p.download_type', 'p.urls as project_urls', 'p.joomla', 'p.catid', 'p.additional_categories'])
+                    'p.download_type', 'p.urls as project_urls', 'p.params as project_params', 'p.joomla', 'p.catid', 'p.additional_categories'])
                     ->leftJoin($db->quoteName('#__swjprojects_projects', 'p') . ' ON p.id = d.project_id');
 
                 // Join over the categories
@@ -278,9 +278,11 @@ class DocumentModel extends ItemModel
                 $data->project->title         = (!empty($data->project_title)) ? $data->project_title : $data->project_alias;
                 $data->project->alias         = $data->project_alias;
                 $data->project->elemet        = $data->project_element;
+                $data->project->element       = $data->project_element;
+                $data->project->params        = new Registry($data->project_params);
                 $data->project->introtext     = nl2br($data->project_introtext);
                 $data->project->downloads     = $data->downloads;
-                $data->project->urls          = ProjectLinksHelper::normalizeLinks($data->project_urls);
+                $data->project->urls          = ProjectLinksHelper::forLanguage($data->project_urls, (string) TranslationHelper::getCurrent());
                 $data->project->metadata      = new Registry($data->project_metadata);
                 $data->project->slug          = $data->pslug;
                 $data->project->cslug         = $data->cslug;

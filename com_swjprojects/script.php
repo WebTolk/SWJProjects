@@ -146,7 +146,7 @@ return new class () implements ServiceProviderInterface {
 
                 if (!$installedVersion || version_compare($installedVersion, '2.7.0', '<')) {
                     // Fill defaults and migrate legacy project links on 2.6.2 -> 2.7.0 upgrade path.
-                    $this->checkLinkTypes();
+                    $this->checkComponentDefaults();
                     $this->migrateProjectLinks();
                 }
                 return true;
@@ -192,8 +192,7 @@ return new class () implements ServiceProviderInterface {
                     $this->checkFilesFolder();
                     // Check images folder
                     $this->checkImagesFolder();
-                    // Check shared link types
-                    $this->checkLinkTypes();
+                    $this->checkComponentDefaults();
                     // Check dashboard menu module
                     $this->checkDashboardMenu();
 
@@ -417,16 +416,23 @@ return new class () implements ServiceProviderInterface {
             }
 
             /**
-             * Method to seed and unify shared link types in component params.
+             * Seed missing component settings without replacing the administrator's choices.
              *
              * @since  2.7.0
              */
-            protected function checkLinkTypes(): void
+            protected function checkComponentDefaults(): void
             {
                 $params    = $this->getComponentParams();
                 $data      = $params->toArray();
                 $linkTypes = $this->normalizeLinkTypes($data[self::LINK_TYPES_PARAM] ?? []);
                 $needsSave = false;
+
+                // Seed the shared template once. An empty value is intentional.
+                if (!array_key_exists('ai_prompt', $data)) {
+                    $config            = simplexml_load_file(JPATH_ADMINISTRATOR . '/components/com_swjprojects/config.xml');
+                    $data['ai_prompt'] = (string) $config->xpath('/config/fieldset/field[@name="ai_prompt"]/initial')[0];
+                    $needsSave         = true;
+                }
 
                 if ($linkTypes === []) {
                     $linkTypes                    = $this->normalizeLinkTypes($this->getDefaultLinkTypes());

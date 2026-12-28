@@ -62,10 +62,14 @@ With the current package installed and `SWJ_TEST_ROOT` set as for the quota test
 On a local test site, use two disposable projects with two translations and a version with a download, a nonzero download count and a security changelog entry.
 
 1. In the versions list, click **Duplicate**. Saving into the same project with the same number must fail. Change the project, edit one translated entry and upload a different archive. Check the original file and counter, the new ID, unpublished state, zero downloads, both translations, severity and access. Repeat with **Save as Copy** and a different version number.
-2. In the project URLs tab, choose a Joomla category in one language and an article in the other. Check the visible fields after switching languages and after saving. Follow each link as a guest from the project, versions list and version page. Check all-language content, wrong-language validation, publication dates and restricted access. Restore the default to check the existing documentation link.
+2. In the project URLs tab, add two Documentation rows and a Support row. Select a Joomla article and a category independently. Switch a row to Support and check that only its address is required. Check the order and titles after saving. Follow each link as a guest from the project, versions list and version page. Check all-language content, wrong-language validation, publication dates and restricted access. Remove the documentation rows to check the built-in link. Run `php tests/Integration/ProjectLinks.php` on the local MariaDB site with a public SW JProjects category and a public Joomla article category available in all languages. This test uses connection-local tables and checks the earlier translated settings.
 3. Add two gallery images. Click the remove icon on one, reload and verify that the other image is intact. Remove the remaining image by clicking the button padding. Delete only the fixtures created for these checks.
 
 ## Frontend
+
+On the local test site, open a project and choose **Use your agent**. Compare the preview with the pasted text. Check that the selected version and visible documentation links match the page. A paid download or a login URL must never appear in the prompt. Deny clipboard access and check manual selection if both copy methods fail. Close with Escape and repeat on a narrow screen.
+
+Change the shared template in component options. Verify a project override across site languages, then clear it to restore inheritance. An empty shared template should hide the button for projects without an override.
 
 ```sh
 eslint "com_swjprojects/**/*.js" "plg_*/**/*.js"

@@ -155,6 +155,21 @@ class ProjectModel extends AdminModel
             unset($data['relations_mode'], $data['external_relations']);
         }
 
+        if ($editorSubmitted && empty($data['urls'])) {
+            $data['urls'] = [];
+        }
+
+        $number = 0;
+        foreach ($data['urls'] ?? [] as $row) {
+            ++$number;
+            $link = ProjectLinksHelper::normalizeLink($row);
+            if ($link === null || !$this->hasValidLinkTarget($link)) {
+                $this->setError(Text::sprintf('COM_SWJPROJECTS_PROJECT_LINK_INVALID', $number));
+
+                return false;
+            }
+        }
+
         // Translates validate
         $forms = $this->getTranslateForms(false);
 
@@ -166,36 +181,28 @@ class ProjectModel extends AdminModel
                 return $validate;
             }
 
-            if (!$this->hasValidDocumentation($validate['metadata'] ?? [], $code)) {
-                $this->setError(Text::sprintf('COM_SWJPROJECTS_DOCUMENTATION_INVALID', $code));
-
-                return false;
-            }
-
             $data['translates'][$code] = $validate;
         }
 
         return $data;
     }
 
-    private function hasValidDocumentation(array $metadata, string $language): bool
+    private function hasValidLinkTarget(array $link): bool
     {
-        $source = $metadata['documentation_source'] ?? 'project';
-        if ($source === 'project') {
+        $source = $link['source'] ?? 'url';
+        if ($source === 'url') {
             return true;
-        }
-
-        $id = (int) ($metadata['documentation_' . $source] ?? 0);
-        if ($id < 1 || !in_array($source, ['category', 'article'], true)) {
-            return false;
         }
 
         $db    = $this->getDatabase();
         $query = $db->getQuery(true)
             ->select('id')
             ->from($db->quoteName($source === 'category' ? '#__categories' : '#__content'))
-            ->where('id = ' . $id)
-            ->where($db->quoteName('language') . ' IN (' . $db->quote('*') . ', ' . $db->quote($language) . ')');
+            ->where('id = ' . (int) $link[$source]);
+
+        if (isset($link['language'])) {
+            $query->whereIn($db->quoteName('language'), ['*', $link['language']], ParameterType::STRING);
+        }
 
         if ($source === 'category') {
             $query->where($db->quoteName('extension') . ' = ' . $db->quote('com_content'));
@@ -399,6 +406,15 @@ class ProjectModel extends AdminModel
                     // Convert the metadata field value to array
                     $registry            = new Registry($translate->metadata);
                     $translate->metadata = $registry->toArray();
+                    $link                = ProjectLinksHelper::translatedDocumentation($translate->metadata, $translate->language);
+                    if ($link !== null) {
+                        $item->urls[] = $link;
+                        unset(
+                            $translate->metadata['documentation_source'],
+                            $translate->metadata['documentation_category'],
+                            $translate->metadata['documentation_article']
+                        );
+                    }
                 }
 
                 // Set downloads

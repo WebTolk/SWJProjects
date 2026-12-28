@@ -86,16 +86,14 @@ $this->document->getWebAssetManager()
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
 
                 <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'urls', Text::_('COM_SWJPROJECTS_URLS')); ?>
-                <?php foreach ($translateForms as $code => $form) :
-                    $language = $this->escape($code);
-                    ?>
-                    <fieldset data-translate-input data-translate="<?php echo $language; ?>" style="display: none">
-                        <legend><?php echo Text::_('COM_SWJPROJECTS_DOCUMENTATION'); ?> (<?php echo $language; ?>)</legend>
-                        <?php echo $form->renderFieldset('documentation_link'); ?>
-                    </fieldset>
-                <?php endforeach; ?>
                 <fieldset>
                     <?php echo $this->form->renderFieldset('urls'); ?>
+                </fieldset>
+                <?php echo HTMLHelper::_('uitab.endTab'); ?>
+
+                <?php echo HTMLHelper::_('uitab.addTab', 'myTab', 'ai_prompt', Text::_('COM_SWJPROJECTS_AI_PROMPT')); ?>
+                <fieldset>
+                    <?php echo $this->form->renderFieldset('ai_prompt'); ?>
                 </fieldset>
                 <?php echo HTMLHelper::_('uitab.endTab'); ?>
 

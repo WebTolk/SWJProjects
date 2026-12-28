@@ -116,6 +116,7 @@ $changelog = $this->version->changelog ?? [];
                     'components.swjprojects.project.urls',
                     [
                     'item'            => $this->project,
+                    'release'         => $this->version,
                     'include_buttons' => [], // Show only specified buttons. Higher priority.
                     'exclude_buttons' => ['downloadorbuy'], // Show ALL EXCEPT specified buttons
                     ]

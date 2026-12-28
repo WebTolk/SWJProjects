@@ -139,21 +139,55 @@
 	<fieldset name="urls" label="COM_SWJPROJECTS_URLS">
 		<field name="urls" type="subform"
 			   label="COM_SWJPROJECTS_URLS"
+			   description="COM_SWJPROJECTS_PROJECT_LINKS_DESC"
+			   validate="subform"
 			   multiple="true">
-			<form>
+			<form addfieldprefix="Joomla\Component\SWJProjects\Administrator\Field">
 				<field name="type" type="projectlinktypes"
 					   label="COM_SWJPROJECTS_PROJECT_LINK_TYPE"
 					   required="true"
 					   class="form-select"/>
 				<field name="title" type="text"
 					   label="COM_SWJPROJECTS_PROJECT_LINK_TITLE"
+					   description="COM_SWJPROJECTS_PROJECT_LINK_TITLE_DESC"
 					   class="input-xxlarge input-large-text"/>
+				<field name="source" type="radio" class="btn-group" default="url" validate="options"
+					   showon="type:documentation"
+					   label="COM_SWJPROJECTS_PROJECT_LINK_SOURCE"
+					   description="COM_SWJPROJECTS_PROJECT_LINK_SOURCE_DESC">
+					<option value="url">COM_SWJPROJECTS_PROJECT_LINK_URL</option>
+					<option value="category">JCATEGORY</option>
+					<option value="article">COM_SWJPROJECTS_PROJECT_LINK_ARTICLE</option>
+				</field>
 				<field name="value" type="text"
 					   label="COM_SWJPROJECTS_PROJECT_LINK_VALUE"
-					   required="true"
+					   description="COM_SWJPROJECTS_PROJECT_LINK_VALUE_DESC"
+					   showon="type!:documentation[OR]source:url"
 					   class="input-xxlarge"/>
+				<field name="category" type="category" extension="com_content" filter="uint"
+					   label="JCATEGORY" showon="type:documentation[AND]source:category">
+					<option value="0">JGLOBAL_SELECT_AN_OPTION</option>
+				</field>
+				<field name="article" type="modal_article" addfieldprefix="Joomla\Component\Content\Administrator\Field"
+					   label="COM_SWJPROJECTS_PROJECT_LINK_ARTICLE" showon="type:documentation[AND]source:article"
+					   select="true" clear="true" filter="uint"/>
+				<field name="language" type="contentlanguage" default="*" label="JFIELD_LANGUAGE_LABEL" showon="type:documentation"
+					   description="COM_SWJPROJECTS_PROJECT_LINK_LANGUAGE_DESC">
+					<option value="*">JALL</option>
+				</field>
 			</form>
 		</field>
+	</fieldset>
+	<fieldset name="ai_prompt" label="COM_SWJPROJECTS_AI_PROMPT">
+		<fields name="params">
+			<field name="ai_prompt_override" type="textarea" rows="14" class="w-100" filter="raw"
+				   label="COM_SWJPROJECTS_AI_PROMPT_OVERRIDE"
+				   description="COM_SWJPROJECTS_AI_PROMPT_OVERRIDE_DESC"
+				   hint="JGLOBAL_USE_GLOBAL"/>
+		</fields>
+		<field name="ai_prompt_tokens" type="note"
+			   label="COM_SWJPROJECTS_AI_PROMPT_TOKENS"
+			   description="COM_SWJPROJECTS_AI_PROMPT_TOKENS_DESC"/>
 	</fieldset>
 	<fieldset name="relations" label="COM_SWJPROJECTS_RELATIONS">
 		<field name="relations_mode" type="hidden" filter="cmd"/>
